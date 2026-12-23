@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Reports &amp; Risk — AgriField</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="farmer-dashboard.html" class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
+          </span>
+          <span>AgriField</span>
+        </a>
+      </div>
+      <div class="sidebar-role">Farmer Portal</div>
+      <nav class="sidebar-nav" aria-label="Farmer navigation">
+        <a class="nav-link" href="farmer-dashboard.html">Overview</a>
+        <a class="nav-link" href="farmer-report-create.html">New Crop Report</a>
+        <a class="nav-link active" href="farmer-reports.html">My Reports &amp; Risk</a>
+        <a class="nav-link" href="farmer-consultations.html">Consultations</a>
+      </nav>
+      <div class="sidebar-footer">Tomato &amp; Soybean Monitoring</div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu">&#9776;</button>
+          <span class="topbar-title">My Crop Reports &amp; Risk History</span>
+        </div>
+        <div class="topbar-right">
+          <div class="user-chip">
+            <div class="user-chip-name" id="topbar-user-name">—</div>
+            <div class="user-chip-role" id="topbar-user-role">FARMER</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="page-header">
+          <div>
+            <h1>My Reports &amp; Environmental Risk</h1>
+            <p>Review your submitted reports, private evidence photographs, Open-Meteo weather data, and evidence-tiered risk assessments.</p>
+          </div>
+          <a href="farmer-report-create.html" class="btn btn-primary">+ New Crop Report</a>
+        </div>
+
+        <div id="reports-alert"></div>
+
+        <div class="card">
+          <div class="card-header"><h2>Report History</h2></div>
+          <div class="card-body" id="reports-list"></div>
+        </div>
+
+        <div id="report-detail"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/farmer.js"></script>
+  <script>window.FarmerApp.initReports();</script>
+</body>
+</html>

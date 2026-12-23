@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Specialist Dashboard — AgriField</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="specialist-dashboard.html" class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
+          </span>
+          <span>AgriField</span>
+        </a>
+      </div>
+      <div class="sidebar-role">Specialist Portal</div>
+      <nav class="sidebar-nav" aria-label="Specialist navigation">
+        <a class="nav-link active" href="specialist-dashboard.html">Overview</a>
+        <a class="nav-link" href="specialist-cases.html">Cases Queue</a>
+        <a class="nav-link" href="specialist-verification.html">Verification Status</a>
+      </nav>
+      <div class="sidebar-footer">Verified Specialist Advisory</div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu">&#9776;</button>
+          <span class="topbar-title">Specialist Dashboard</span>
+        </div>
+        <div class="topbar-right">
+          <div class="user-chip">
+            <div class="user-chip-name" id="topbar-user-name">—</div>
+            <div class="user-chip-role" id="topbar-user-role">SPECIALIST</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="page-header">
+          <div>
+            <h1>Specialist Overview</h1>
+            <p>Review open farmer consultations and manage your assigned cases.</p>
+          </div>
+          <a href="specialist-cases.html" class="btn btn-primary">Browse Open Queue</a>
+        </div>
+
+        <div id="spec-dash-alert"></div>
+        <div class="stats-grid" id="spec-stats"></div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Available Open Cases</h2>
+              <a href="specialist-cases.html" class="btn btn-ghost btn-sm">Open queue</a>
+            </div>
+            <div class="card-body" id="spec-avail-preview"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>My Assigned Cases</h2>
+              <a href="specialist-cases.html" class="btn btn-ghost btn-sm">View all</a>
+            </div>
+            <div class="card-body" id="spec-assigned-preview"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/specialist.js"></script>
+  <script>window.SpecialistApp.initDashboard();</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Submit Crop Report — AgriField</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="farmer-dashboard.html" class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
+          </span>
+          <span>AgriField</span>
+        </a>
+      </div>
+      <div class="sidebar-role">Farmer Portal</div>
+      <nav class="sidebar-nav" aria-label="Farmer navigation">
+        <a class="nav-link" href="farmer-dashboard.html">Overview</a>
+        <a class="nav-link active" href="farmer-report-create.html">New Crop Report</a>
+        <a class="nav-link" href="farmer-reports.html">My Reports &amp; Risk</a>
+        <a class="nav-link" href="farmer-consultations.html">Consultations</a>
+      </nav>
+      <div class="sidebar-footer">Tomato &amp; Soybean Monitoring</div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu">&#9776;</button>
+          <span class="topbar-title" data-i18n="page_title">Submit Crop-Health Report</span>
+        </div>
+        <div class="topbar-right">
+          <div class="user-chip">
+            <div class="user-chip-name" id="topbar-user-name">—</div>
+            <div class="user-chip-role" id="topbar-user-role">FARMER</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="page-header">
+          <div>
+            <h1 data-i18n="page_title">New Crop-Health Report</h1>
+            <p data-i18n="page_sub">Provide crop, location, symptom, and multiple evidence photos (up to 5). Images are stored strictly for specialist review and optional AI preliminary analysis.</p>
+          </div>
+          <a href="farmer-reports.html" class="btn btn-secondary">Back to Reports</a>
+        </div>
+
+        <div id="report-alert"></div>
+
+        <div class="card">
+          <div class="card-body">
+            <form id="report-form" novalidate>
+              <h3 style="font-size:1rem;color:var(--green-900);margin-bottom:0.85rem;" data-i18n="sec_crop">1. Crop Information</h3>
+              <div class="form-grid" style="margin-bottom:1.25rem;">
+                <div class="form-group">
+                  <label for="crop_name" data-i18n="lbl_crop">Crop Type <span class="req">*</span></label>
+                  <select id="crop_name" name="crop_name" required>
+                    <option value="Tomato">Tomato</option>
+                    <option value="Soybean">Soybean</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="crop_variety" data-i18n="lbl_variety">Crop Variety (optional)</label>
+                  <input type="text" id="crop_variety" maxlength="150" placeholder="e.g., Arka Rakshak / JS 335" />
+                </div>
+
+                <div class="form-group">
+                  <label for="sowing_date" data-i18n="lbl_sowing">Sowing / Transplanting Date</label>
+                  <input type="date" id="sowing_date" />
+                </div>
+
+                <div class="form-group">
+                  <label for="crop_age_days" data-i18n="lbl_age">Crop Age (days)</label>
+                  <input type="number" id="crop_age_days" min="0" max="1000" placeholder="Auto-filled from date" />
+                  <label class="checkbox-row" style="font-weight:400;margin-top:0.2rem;">
+                    <input type="checkbox" id="crop_age_confirmed" />
+                    <span data-i18n="lbl_age_confirm">I confirm this crop age is accurate</span>
+                  </label>
+                </div>
+
+                <div class="form-group">
+                  <label for="growth_stage" data-i18n="lbl_stage">Current Growth Stage <span class="req">*</span></label>
+                  <input type="text" id="growth_stage" required minlength="2" maxlength="100" placeholder="e.g., Vegetative, Flowering, Fruiting, Pod fill" />
+                </div>
+
+                <div class="form-group">
+                  <label for="soil_type" data-i18n="lbl_soil">Soil Type (manual entry)</label>
+                  <input type="text" id="soil_type" maxlength="100" placeholder="e.g., Black cotton, Loamy, Red clay" />
+                  <div class="form-hint">GPS does not automatically determine soil type.</div>
+                </div>
+              </div>
+
+              <h3 style="font-size:1rem;color:var(--green-900);margin-bottom:0.85rem;" data-i18n="sec_location">2. Farm Location</h3>
+              <div style="margin-bottom:0.75rem;">
+                <button type="button" class="btn btn-secondary btn-sm" id="use-geolocation-btn" data-i18n="btn_gps">Use Browser GPS</button>
+                <span class="form-hint" style="margin-left:0.5rem;">Or enter coordinates manually for Open-Meteo weather retrieval.</span>
+              </div>
+              <div class="form-grid" style="margin-bottom:1.25rem;">
+                <div class="form-group">
+                  <label for="latitude" data-i18n="lbl_lat">Latitude (-90 to 90)</label>
+                  <input type="number" step="any" id="latitude" min="-90" max="90" placeholder="e.g., 18.5204" />
+                </div>
+                <div class="form-group">
+                  <label for="longitude" data-i18n="lbl_lon">Longitude (-180 to 180)</label>
+                  <input type="number" step="any" id="longitude" min="-180" max="180" placeholder="e.g., 73.8567" />
+                </div>
+                <div class="form-group">
+                  <label for="location_label" data-i18n="lbl_loc_label">Village / Plot Label</label>
+                  <input type="text" id="location_label" maxlength="255" placeholder="e.g., North Plot, Baramati" />
+                </div>
+                <div class="form-group">
+                  <label for="district" data-i18n="lbl_district">District</label>
+                  <input type="text" id="district" maxlength="120" placeholder="e.g., Pune" />
+                </div>
+                <div class="form-group">
+                  <label for="state" data-i18n="lbl_state">State</label>
+                  <input type="text" id="state" maxlength="120" value="Maharashtra" placeholder="e.g., Maharashtra" />
+                </div>
+              </div>
+
+              <h3 style="font-size:1rem;color:var(--green-900);margin-bottom:0.85rem;" data-i18n="sec_obs">3. Observations &amp; Evidence Photos</h3>
+              <div class="form-grid">
+                <div class="form-group form-group-full">
+                  <label for="symptom_description" data-i18n="lbl_symptoms">Symptom Description <span class="req">*</span></label>
+                  <textarea id="symptom_description" required minlength="5" maxlength="4000" placeholder="Describe leaf spots, yellowing, wilting, distribution across lower/upper canopy..."></textarea>
+                </div>
+
+                <div class="form-group">
+                  <label for="symptoms_first_noticed" data-i18n="lbl_noticed">Date Symptoms First Noticed</label>
+                  <input type="date" id="symptoms_first_noticed" />
+                </div>
+
+                <div class="form-group" id="whitefly-group">
+                  <label for="whitefly_observed" data-i18n="lbl_whitefly">Whitefly Observed?</label>
+                  <select id="whitefly_observed">
+                    <option value="">Not sure / Not checked</option>
+                    <option value="true">Yes — whiteflies observed</option>
+                    <option value="false">No — inspected and not observed</option>
+                  </select>
+                  <div class="form-hint" id="crop-vector-note">Optional pest observation field.</div>
+                </div>
+
+                <div class="form-group form-group-full">
+                  <label for="pest_observations" data-i18n="lbl_pest">Pest Observations (optional)</label>
+                  <textarea id="pest_observations" maxlength="2000" placeholder="Describe any insects or vectors noticed on leaf undersides..."></textarea>
+                </div>
+
+                <div class="form-group form-group-full">
+                  <label for="additional_observations" data-i18n="lbl_additional">Additional Observations (optional)</label>
+                  <textarea id="additional_observations" maxlength="2000" placeholder="Irrigation type, recent spray history, morning dew, nearby affected plots..."></textarea>
+                </div>
+
+                <div class="form-group form-group-full">
+                  <label for="images" data-i18n="lbl_images">Crop Evidence Photographs (up to 5, optional)</label>
+                  <input type="file" id="images" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+                  <div class="form-hint" data-i18n="hint_images">JPG, JPEG, PNG, or WEBP. Max 5 files, 5 MB each. Select multiple files at once or add more.</div>
+                  <div id="images-preview-grid" style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.65rem;"></div>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="report-submit-btn" data-i18n="btn_submit">Submit Crop Report</button>
+                <a href="farmer-dashboard.html" class="btn btn-secondary" data-i18n="btn_cancel">Cancel</a>
+              </div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/farmer.js"></script>
+  <script>window.FarmerApp.initReportCreate();</script>
+</body>
+</html>

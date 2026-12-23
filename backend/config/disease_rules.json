@@ -1,0 +1,191 @@
+{
+  "rules_version": "0.2.0-evidence-tiered",
+  "evidence_file": "disease_evidence.json",
+  "disclaimer": "Environmental risk assessment evaluates ONLY weather/context suitability using evidence-classified parameters from disease_evidence.json. ESTABLISHED and PROVISIONAL parameters are reported separately; UNSUPPORTED parameters receive zero numerical weight. Outputs are NOT calibrated probabilities and do NOT confirm actual disease occurrence, which requires specialist inspection or diagnostic testing.",
+  "supported_crops": {
+    "Tomato": {
+      "diseases": {
+        "Early blight": {
+          "display_name": "Tomato Early Blight",
+          "pathogen_scientific_name": "Alternaria solani",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "leaf_wetness_duration": {
+              "min_hours": 3.0,
+              "max_hours": 12.0,
+              "measured_by_open_meteo": false,
+              "note": "Continuous free moisture on foliage is biologically established for infection, but NOT measured by Open-Meteo."
+            },
+            "inoculum_survival": {
+              "measured_by_open_meteo": false,
+              "note": "Survives in infected crop debris and seed; unmeasured by weather API."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 24.0,
+              "max_c": 30.0,
+              "optimum_c": 25.0,
+              "cool_limit_c": 15.0,
+              "hot_limit_c": 35.0,
+              "note": "Synthesized across TNAU (25–30 °C) and peer-reviewed summaries (24–29 °C)."
+            },
+            "relative_humidity_high": {
+              "min_pct": 90.0,
+              "note": "High RH (90–100%) favours sporulation/germination; macro-scale 2 m RH is NOT measured leaf wetness."
+            },
+            "rainfall_precipitation": {
+              "numeric_threshold": null,
+              "note": "Qualitative splash/moisture context only; no validated cumulative 14-day mm threshold."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": ["flowering", "fruiting", "fruit", "mature", "reproductive", "senesc"],
+              "note": "Qualitative context: older lower foliage commonly affected first."
+            }
+          },
+          "unsupported_parameters": [
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Temperature range differs slightly across sources: TNAU Agritech Portal cites 25–30 °C while peer-reviewed literature summaries frequently cite 24–29 °C (optimum ~25 °C)."
+          ]
+        },
+        "Late blight": {
+          "display_name": "Tomato Late Blight",
+          "pathogen_scientific_name": "Phytophthora infestans",
+          "pathogen_type": "Oomycete",
+          "established_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 15.0,
+              "max_c": 22.0,
+              "broader_min_c": 10.0,
+              "broader_max_c": 24.0,
+              "inhibitory_high_c": 30.0,
+              "note": "Cool-to-mild optimum established across ICAR (15–20 °C) and TNAU (18–22 °C); >30 °C inhibits pathogen."
+            },
+            "leaf_wetness_duration": {
+              "min_hours": 10.0,
+              "max_hours": 12.0,
+              "measured_by_open_meteo": false,
+              "note": "Continuous free moisture mandatory for zoospore infection, but NOT measured by Open-Meteo."
+            },
+            "inoculum_survival": {
+              "measured_by_open_meteo": false,
+              "note": "Requires viable inoculum from infected hosts/volunteers/nearby fields."
+            }
+          },
+          "provisional_parameters": {
+            "relative_humidity_high_duration": {
+              "rh_threshold_pct": 90.0,
+              "min_consecutive_hours": 10,
+              "note": "Derived from Wallin (1962) / BLITECAST (US/Canada potato origin). Indirect proxy only — NOT measured leaf wetness."
+            },
+            "rainfall_precipitation": {
+              "numeric_threshold": null,
+              "note": "Qualitative moisture/dispersal context only; no validated 14-day cumulative mm threshold verified for Indian tomato."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": ["seedling", "vegetative", "flowering", "fruiting", "fruit", "canopy"],
+              "note": "Qualitative context: canopy density alters microclimate, though all foliar stages can be infected."
+            }
+          },
+          "unsupported_parameters": [
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Optimum temperature differs slightly across sources: ICAR advisory emphasizes 15–20 °C, TNAU cites 18–22 °C for sporangial production, and Wallin/BLITECAST bands span ~7–27 °C."
+          ]
+        }
+      }
+    },
+    "Soybean": {
+      "diseases": {
+        "Soybean rust": {
+          "display_name": "Soybean Rust",
+          "pathogen_scientific_name": "Phakopsora pachyrhizi",
+          "pathogen_type": "Fungal (obligate biotroph)",
+          "established_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 15.0,
+              "max_c": 25.0,
+              "broader_max_c": 28.0,
+              "inhibitory_high_c": 30.0,
+              "note": "Marchetti et al. (1976) Phytopathology 66:461–463 establishes 15–25 °C optimum (up to 27–28 °C broader activity; ≥28–30 °C severely inhibitory)."
+            },
+            "leaf_wetness_duration": {
+              "min_hours": 6.0,
+              "max_hours": 12.0,
+              "measured_by_open_meteo": false,
+              "note": "Minimum ~6–8 h continuous dew/free moisture required (Marchetti et al. 1976); NOT measured by Open-Meteo."
+            },
+            "inoculum_survival": {
+              "measured_by_open_meteo": false,
+              "note": "Airborne urediniospores from living infected host plants; unmeasured by weather API."
+            }
+          },
+          "provisional_parameters": {
+            "relative_humidity_high": {
+              "min_pct": 80.0,
+              "note": "80–90%+ RH slows dew evaporation and favours sporulation; 2 m ambient RH ≠ lower-canopy dew retention."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": ["flowering", "pod", "reproductive", "r1", "r2", "r3", "r4", "r5", "seed fill", "mature"],
+              "note": "Qualitative context: denser reproductive canopies retain dew longer."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Some summaries narrow optimal temperature to 20–25 °C while Marchetti et al. (1976) and other reviews report 15–25 °C (with broader activity up to 27–28 °C); upper inhibition threshold is variously cited as 28–30 °C vs. >30 °C."
+          ]
+        },
+        "Yellow mosaic virus": {
+          "display_name": "Soybean Yellow Mosaic Disease",
+          "pathogen_scientific_name": "Mungbean yellow mosaic India virus (MYMIV) [North/Central/East India]; Mungbean yellow mosaic virus (MYMV) [South/West India]",
+          "pathogen_type": "Viral (bipartite begomovirus, family Geminiviridae)",
+          "established_parameters": {
+            "causal_virus_identification": {
+              "note": "Regional dichotomy in India (Usharani et al., 2004, Current Science 86(6):845–850): MYMIV dominates North/Central/East India; MYMV dominates South/West India."
+            },
+            "whitefly_vector_presence": {
+              "vector_species": "Bemisia tabaci",
+              "vector_keywords": ["whitefly", "white fly", "whiteflies", "bemisia"],
+              "note": "Persistent, circulative transmission by Bemisia tabaci. Weather alone can NEVER establish viral infection."
+            }
+          },
+          "provisional_parameters": {
+            "whitefly_population_threshold": {
+              "min_insects_per_plant": 12.0,
+              "region": "Madhya Pradesh (MYMIV region)",
+              "note": "Srivastava et al. (2021), IJBB 58:486–497. Regional rule only — quantitative insect count not yet captured by the reporting form."
+            },
+            "max_temperature_vector_context": {
+              "min_c": 33.0,
+              "region": "Madhya Pradesh (MYMIV region)",
+              "note": "Srivastava et al. (2021): daily maximum temperature >33 °C correlates with rapid whitefly buildup. Secondary context ONLY."
+            },
+            "dry_spell_passive_monsoon": {
+              "min_consecutive_dry_days": 5,
+              "recommended_max_days": 7,
+              "region": "Madhya Pradesh (MYMIV region)",
+              "note": "Srivastava et al. (2021): passive monsoon / dry spell ≥5–7 days supports vector buildup. Secondary context ONLY."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": ["emergence", "seedling", "vegetative", "early", "v1", "v2", "v3", "flowering"],
+              "note": "Qualitative context: early vegetative infections generally cause higher yield loss."
+            }
+          },
+          "unsupported_parameters": [
+            "relative_humidity_threshold",
+            "leaf_wetness_duration"
+          ],
+          "conflicting_evidence": [
+            "Geographic pathogen split in India: MYMIV-based forecasting rules from Madhya Pradesh (Srivastava et al., 2021) cannot be assumed identically calibrated for MYMV-dominant southern and western Indian states (e.g., Maharashtra, Karnataka, Tamil Nadu)."
+          ]
+        }
+      }
+    }
+  }
+}

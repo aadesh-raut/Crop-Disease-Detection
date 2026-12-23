@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Specialist Registration — AgriField</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body class="auth-page">
+  <header class="site-header">
+    <div class="container site-header-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </span>
+        <span>AgriField</span>
+      </a>
+      <nav class="site-nav">
+        <a href="login.html" class="btn btn-ghost">Sign In</a>
+        <a href="register-farmer.html" class="btn btn-primary">Farmer Signup</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <div class="auth-card auth-card-wide">
+      <div class="auth-header">
+        <h1>Agricultural Specialist Application</h1>
+        <p>Submit your credentials and supporting qualification document. Applications start in <strong>PENDING</strong> status until verified by an administrator.</p>
+      </div>
+
+      <div id="spec-alert"></div>
+
+      <form id="specialist-register-form" novalidate>
+        <div class="form-grid">
+          <div class="form-group form-group-full">
+            <label for="full_name">Full Name <span class="req">*</span></label>
+            <input type="text" id="full_name" name="full_name" required minlength="2" maxlength="150" placeholder="Dr. Vikram Deshmukh" />
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email Address <span class="req">*</span></label>
+            <input type="email" id="email" name="email" required placeholder="specialist@example.com" />
+          </div>
+
+          <div class="form-group">
+            <label for="phone_number">Phone Number <span class="req">*</span></label>
+            <input type="tel" id="phone_number" name="phone_number" required minlength="7" maxlength="30" placeholder="+919123456780" />
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password <span class="req">*</span></label>
+            <input type="password" id="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password" />
+            <div class="password-hint">Min 8 chars: uppercase, lowercase, digit, special character.</div>
+          </div>
+
+          <div class="form-group">
+            <label for="confirm_password">Confirm Password <span class="req">*</span></label>
+            <input type="password" id="confirm_password" name="confirm_password" required minlength="8" maxlength="128" autocomplete="new-password" />
+          </div>
+
+          <div class="form-group">
+            <label for="qualification">Educational Qualification <span class="req">*</span></label>
+            <input type="text" id="qualification" name="qualification" required minlength="2" maxlength="200" placeholder="M.Sc. / Ph.D. Plant Pathology" />
+          </div>
+
+          <div class="form-group">
+            <label for="institution_name">Institution / University <span class="req">*</span></label>
+            <input type="text" id="institution_name" name="institution_name" required minlength="2" maxlength="255" placeholder="MPKV Rahuri" />
+          </div>
+
+          <div class="form-group">
+            <label for="specialisation">Area of Specialisation <span class="req">*</span></label>
+            <input type="text" id="specialisation" name="specialisation" required minlength="2" maxlength="200" placeholder="Tomato &amp; Soybean Diseases" />
+          </div>
+
+          <div class="form-group">
+            <label for="years_of_experience">Years of Experience <span class="req">*</span></label>
+            <input type="number" id="years_of_experience" name="years_of_experience" required min="0" max="80" value="0" />
+          </div>
+
+          <div class="form-group form-group-full">
+            <label for="certificate_id">Certificate / Registration ID <span class="req">*</span></label>
+            <input type="text" id="certificate_id" name="certificate_id" required minlength="2" maxlength="120" placeholder="MPKV-2018-042" />
+          </div>
+
+          <div class="form-group form-group-full">
+            <label for="additional_details">Additional Professional Details (optional)</label>
+            <textarea id="additional_details" name="additional_details" maxlength="2000" placeholder="Regional extension experience, advisory roles, publications..."></textarea>
+          </div>
+
+          <div class="form-group form-group-full">
+            <label for="document">Supporting Qualification Document <span class="req">*</span></label>
+            <input type="file" id="document" name="document" required accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" />
+            <div class="form-hint" id="doc-hint">Allowed: PDF, JPG, JPEG, PNG, WEBP. Max size: 5 MB. Stored privately for authorised administrator review only.</div>
+          </div>
+        </div>
+
+        <div class="auth-note">
+          Human administrator verification is required before you can view farmer consultation cases. Signing in while unapproved will display your verification status.
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="spec-submit" class="btn btn-primary">Submit Application</button>
+          <a href="login.html" class="btn btn-secondary">Back to Sign In</a>
+        </div>
+      </form>
+
+      <div class="auth-footer">
+        Registering as a farmer? <a href="register-farmer.html">Create Farmer Account</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/i18n.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById("specialist-register-form");
+      const docInput = document.getElementById("document");
+      const docHint = document.getElementById("doc-hint");
+      const btn = document.getElementById("spec-submit");
+
+      docInput.addEventListener("change", () => {
+        const file = docInput.files[0];
+        if (!file) {
+          docHint.textContent = "Allowed: PDF, JPG, JPEG, PNG, WEBP. Max size: 5 MB.";
+          return;
+        }
+        const err = window.Utils.validateUploadFile(file, "document");
+        if (err) {
+          window.Utils.showAlert("spec-alert", err);
+          docInput.value = "";
+          docHint.textContent = "Allowed: PDF, JPG, JPEG, PNG, WEBP. Max size: 5 MB.";
+        } else {
+          window.Utils.clearAlert("spec-alert");
+          docHint.textContent = `Selected: ${file.name} (${window.Utils.formatBytes(file.size)})`;
+        }
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        window.Utils.clearAlert("spec-alert");
+
+        const password = document.getElementById("password").value;
+        const confirm = document.getElementById("confirm_password").value;
+        const file = docInput.files[0];
+
+        if (password !== confirm) {
+          window.Utils.showAlert("spec-alert", "Passwords do not match.");
+          return;
+        }
+        if (!file) {
+          window.Utils.showAlert("spec-alert", "Please upload your supporting qualification document.");
+          return;
+        }
+        const fileErr = window.Utils.validateUploadFile(file, "document");
+        if (fileErr) {
+          window.Utils.showAlert("spec-alert", fileErr);
+          return;
+        }
+
+        const fd = new FormData(form);
+        fd.set("email", document.getElementById("email").value.trim().toLowerCase());
+
+        btn.disabled = true;
+        btn.textContent = "Uploading & submitting...";
+
+        try {
+          const res = await window.API.upload("/api/auth/register/specialist", fd, {
+            auth: false,
+            redirectOn401: false,
+          });
+          window.Utils.showAlert(
+            "spec-alert",
+            `Application submitted successfully! Current verification status: ${res.profile.verification_status}. You can sign in to track your review status.`,
+            "success"
+          );
+          form.reset();
+          docHint.textContent = "Allowed: PDF, JPG, JPEG, PNG, WEBP. Max size: 5 MB.";
+        } catch (err) {
+          window.Utils.showAlert("spec-alert", err.message || "Application submission failed.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Submit Application";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

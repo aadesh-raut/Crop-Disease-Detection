@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgriField — Crop Health &amp; Specialist Consultation Platform</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </span>
+        <span>AgriField</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="login.html" class="btn btn-ghost">Sign In</a>
+        <a href="register-farmer.html" class="btn btn-primary">Farmer Registration</a>
+        <a href="register-specialist.html" class="btn btn-secondary">Specialist Application</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="hero-eyebrow">Crop Health Monitoring &amp; Consultation</span>
+          <h1>Connect farmers with evidence-based weather risk screening and verified agricultural specialists.</h1>
+          <p class="hero-lead">
+            Submit structured crop-health reports for Tomato and Soybean, retrieve real Open-Meteo weather observations, review transparent rule-based environmental risk assessments, and collaborate directly with administrator-verified specialists.
+          </p>
+          <div class="hero-actions">
+            <a href="register-farmer.html" class="btn btn-primary">Register as Farmer</a>
+            <a href="register-specialist.html" class="btn btn-secondary">Apply as Specialist</a>
+            <a href="login.html" class="btn btn-ghost">Existing User Sign In</a>
+          </div>
+        </div>
+
+        <aside class="hero-summary-card" aria-label="Current platform capabilities">
+          <h3>Transparent Prototype Scope</h3>
+          <ul class="check-list">
+            <li><span class="check-dot"></span><span><strong>Farmer reporting:</strong> structured metadata and private crop evidence photos (JPG, JPEG, PNG, WEBP).</span></li>
+            <li><span class="check-dot"></span><span><strong>Weather data:</strong> Open-Meteo historical and recent observations with explicit missing-variable reporting.</span></li>
+            <li><span class="check-dot"></span><span><strong>Evidence-tiered risk engine:</strong> separates <code>ESTABLISHED</code>, <code>PROVISIONAL</code>, and <code>UNSUPPORTED</code> parameters — never presented as confirmed diagnosis.</span></li>
+            <li><span class="check-dot"></span><span><strong>Human-verified specialists:</strong> credential review and approval by an administrator is mandatory before case access.</span></li>
+          </ul>
+          <div class="alert alert-info" style="margin:1rem 0 0;font-size:0.82rem;">
+            Automated image diagnosis (Google Gemini API) and custom ML models are <strong>not active</strong> in this phase. Uploaded images are stored strictly as evidence for specialist review.
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-heading">
+          <h2>How the Platform Supports Each Role</h2>
+          <p>Strict backend role-based access control ensures farmers, specialists, and administrators only view authorised records.</p>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-card">
+            <h3>For Farmers</h3>
+            <p>Submit crop reports with GPS or manual location, upload field evidence photos, trigger Open-Meteo weather risk assessments, open consultation cases, and exchange messages with an assigned specialist.</p>
+          </div>
+          <div class="feature-card">
+            <h3>For Agricultural Specialists</h3>
+            <p>Apply with qualifications and supporting certificates. Once approved by an administrator, claim open consultation cases, inspect weather and risk evidence, submit structured assessments, and follow up with farmers.</p>
+          </div>
+          <div class="feature-card">
+            <h3>For Administrators</h3>
+            <p>Review specialist applications and private verification documents, record approval/rejection/more-info decisions with audit history, monitor platform counts, and reassign consultation cases when needed.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-muted">
+      <div class="container">
+        <div class="section-heading">
+          <h2>End-to-End Consultation Workflow</h2>
+          <p>Every transition is validated on the FastAPI backend and logged in persistent audit tables.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">Step 1</span>
+            <h4>Submit Report</h4>
+            <p class="form-hint" style="margin:0;">Farmer records crop details, symptoms, optional whitefly check, location, and crop photo.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">Step 2</span>
+            <h4>Weather &amp; Risk</h4>
+            <p class="form-hint" style="margin:0;">System fetches Open-Meteo observations and evaluates disease-specific rules with full evidence tiers.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">Step 3</span>
+            <h4>Specialist Review</h4>
+            <p class="form-hint" style="margin:0;">An approved specialist atomically accepts the case, reviews evidence, and requests info or responds.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">Step 4</span>
+            <h4>Ongoing Follow-Up</h4>
+            <p class="form-hint" style="margin:0;">Farmers and specialists exchange paginated messages while preserving all response history.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>AgriField</strong> &middot; Crop Disease Detection &amp; Specialist Consultation Platform (Phase 5)</span>
+      <span>Supported crops: Tomato &amp; Soybean &middot; Powered by FastAPI &amp; Open-Meteo</span>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    (function () {
+      const user = window.Auth.getStoredUser();
+      if (window.Auth.getToken() && user) {
+        const nav = document.querySelector(".site-nav");
+        nav.innerHTML = `<a href="${window.Auth.dashboardForUser(user)}" class="btn btn-primary">Go to Dashboard</a>`;
+      }
+    })();
+  </script>
+</body>
+</html>

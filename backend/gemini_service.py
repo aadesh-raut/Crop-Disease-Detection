@@ -17,6 +17,7 @@ from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
+from backend.crop_registry import get_supported_conditions_map
 from backend.image_quality import ALLOWED_GEMINI_MIME_TYPES
 from backend.risk_engine import load_disease_rules
 
@@ -30,15 +31,25 @@ AI_DISCLAIMER = (
     "this output; consult a verified agricultural specialist or local extension officer."
 )
 
-# Controlled disease scope derived from existing project configuration
+# Controlled disease scope derived from central crop_registry.json
 SUPPORTED_CONDITIONS_MAP: dict[str, list[str]] = {
     "Tomato": ["Healthy", "Early blight", "Late blight"],
     "Soybean": ["Healthy", "Yellow mosaic disease", "Soybean rust"],
+    "Potato": ["Healthy", "Early blight", "Late blight"],
+    "Grape": ["Healthy", "Black Rot", "Esca", "Leaf Blight"],
+    "Maize": ["Healthy", "Common Rust", "Gray Leaf Spot", "Northern Leaf Blight"],
+    "Rice": ["Healthy", "Bacterial Leaf Blight", "Brown Spot", "Leaf Blast", "Sheath Blight"],
 }
 
 
 def get_supported_conditions() -> dict[str, list[str]]:
-    """Verify supported crop/disease names against existing disease_rules.json."""
+    """Load supported crop/disease categories from the central crop registry."""
+    try:
+        reg_map = get_supported_conditions_map()
+        if reg_map:
+            return reg_map
+    except Exception:
+        pass
     try:
         rules = load_disease_rules()
         crops = rules.get("supported_crops", {})
@@ -178,7 +189,18 @@ def _build_user_prompt(context: dict[str, Any], supported_map: dict[str, list[st
         f"Reported crop: {crop_name}",
     ]
     if allowed:
-        lines.append(f"Allowed candidate conditions for {crop_name}: {', '.join(allowed)}")
+        lines.append(
+            f"Allowed candidate conditions for {crop_name} ONLY (never suggest diseases from other crops): {', '.join(allowed)}"
+        )
+    if crop_name == "Grape":
+        lines.append(
+            "Note for Grape: 'Esca' is a multi-fungus disease complex (not a single pathogen). "
+            "Keep the exact label 'Leaf Blight' without assigning a single causal organism."
+        )
+    if crop_name == "Rice":
+        lines.append(
+            "Note for Rice: Rice Hispa is an insect pest, NOT a disease category in this scope."
+        )
     if context.get("crop_variety"):
         lines.append(f"Crop variety: {context['crop_variety']}")
     if context.get("growth_stage"):

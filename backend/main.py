@@ -19,7 +19,7 @@ from backend.routes.consultation_routes import (
     farmer_cases_router,
     specialist_cases_router,
 )
-from backend.routes.farmer_routes import router as farmer_reports_router
+from backend.routes.farmer_routes import crops_router, router as farmer_reports_router
 from backend.routes.role_routes import admin_router, farmer_router, specialist_router
 from backend.schemas import HealthResponse
 
@@ -57,6 +57,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(crops_router)
 app.include_router(auth_router)
 app.include_router(farmer_router)
 app.include_router(farmer_reports_router)

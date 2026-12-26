@@ -547,7 +547,7 @@ def test_risk_engine_all_four_diseases_and_edge_cases():
 
     # Unsupported crop / disease
     with pytest.raises(UnsupportedCropError):
-        assess_crop_disease_risks(crop_name="Rice", growth_stage="Tillering", weather=warm_humid)
+        assess_crop_disease_risks(crop_name="Sugarcane", growth_stage="Tillering", weather=warm_humid)
     with pytest.raises(UnsupportedCropError):
         assess_crop_disease_risks(
             crop_name="Tomato",

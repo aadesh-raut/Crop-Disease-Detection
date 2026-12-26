@@ -23,6 +23,7 @@ from backend.models import RiskCategory
 CONFIG_DIR = Path(__file__).resolve().parent / "config"
 RULES_FILE_PATH = CONFIG_DIR / "disease_rules.json"
 EVIDENCE_FILE_PATH = CONFIG_DIR / "disease_evidence.json"
+SOIL_FERTILIZER_RULES_PATH = CONFIG_DIR / "soil_fertilizer_rules.json"
 
 INSUFFICIENT_EVIDENCE_MSG = (
     "Insufficient scientific evidence for a reliable environmental risk assessment."
@@ -31,6 +32,166 @@ INSUFFICIENT_EVIDENCE_MSG = (
 
 class UnsupportedCropError(ValueError):
     """Raised when a crop or crop-disease combination has no configured rules."""
+
+
+@dataclass
+class FertilizerEntryContext:
+    fertilizer_name: str
+    fertilizer_category: str | None = None
+    nutrient_composition: str | None = None
+    nutrient_n_pct: float | None = None
+    nutrient_p_pct: float | None = None
+    nutrient_k_pct: float | None = None
+    other_nutrients: str | None = None
+    quantity: float | None = None
+    quantity_unit: str | None = None
+    application_date: str | None = None
+    application_timing: str | None = None
+    application_method: str | None = None
+
+
+@dataclass
+class SoilContext:
+    soil_ph: float | None = None
+    soil_ph_source: str | None = None
+    soil_test_date: str | None = None
+    fertilizers: list[FertilizerEntryContext] = field(default_factory=list)
+
+
+def load_soil_fertilizer_rules(path: Path | None = None) -> dict[str, Any]:
+    target = path or SOIL_FERTILIZER_RULES_PATH
+    if not target.exists():
+        return {}
+    with target.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _evaluate_soil_and_fertilizer_context(
+    result: "DiseaseRiskResult",
+    soil: SoilContext | None,
+    sf_rules: dict[str, Any],
+) -> None:
+    """Attach strictly evidence-tiered soil pH and fertilizer notes without modifying risk category.
+
+    Rules enforced:
+    - Missing soil/fertilizer data never alters the existing risk calculation.
+    - Crop preferred pH range is kept distinct from direct pathogen pH thresholds.
+    - PROVISIONAL and UNSUPPORTED entries NEVER modify the disease risk category.
+    - Reporting a fertilizer name (e.g., Urea) without dose/area or soil test NEVER
+      proves excess nitrogen or soil nutrient deficiency.
+    - Chemical fertilizers are never penalized automatically; organic ones never lower risk automatically.
+    """
+    if soil is None:
+        return
+    has_ph = soil.soil_ph is not None
+    has_ferts = bool(soil.fertilizers)
+    if not has_ph and not has_ferts:
+        return
+
+    key = f"{result.crop_name}|{result.disease_name}"
+    notes_added: list[str] = []
+
+    if has_ph:
+        ph = soil.soil_ph
+        src_label = (soil.soil_ph_source or "unspecified source").replace("_", " ").lower()
+        ph_rule = (sf_rules.get("soil_ph_rules") or {}).get(key)
+        crop_pref = (sf_rules.get("crop_preferred_ph_ranges") or {}).get(result.crop_name)
+
+        if ph_rule:
+            tier = ph_rule.get("evidence_tier", "UNSUPPORTED").upper()
+            rel = ph_rule.get("relationship", "")
+            if tier == "PROVISIONAL" and crop_pref and not (crop_pref["min"] <= ph <= crop_pref["max"]):
+                msg = (
+                    f"[PROVISIONAL - Soil pH {ph:.1f}, source: {src_label}] Outside crop preferred range "
+                    f"({crop_pref['min']}–{crop_pref['max']} for {result.crop_name}). {rel} "
+                    "No numerical risk adjustment was made because this is indirect host-vigor context, not a confirmed pathogen pH threshold."
+                )
+                result.provisional_factors.append(msg)
+                notes_added.append(msg)
+            elif tier == "PROVISIONAL":
+                msg = (
+                    f"[PROVISIONAL - Soil pH {ph:.1f}, source: {src_label}] Within crop preferred range "
+                    f"({crop_pref['min']}–{crop_pref['max']}). {rel} No numerical risk adjustment applied."
+                )
+                result.provisional_factors.append(msg)
+                notes_added.append(msg)
+            else:
+                msg = (
+                    f"[UNSUPPORTED - Soil pH {ph:.1f}, source: {src_label}] {rel} "
+                    "Soil pH did NOT modify the disease risk category."
+                )
+                result.missing_information.append(
+                    f"No verified direct soil-pH risk threshold for {result.crop_name} {result.disease_name} (reported pH {ph:.1f}, source: {src_label})."
+                )
+                notes_added.append(msg)
+        else:
+            pref_note = (
+                f" (crop preferred range for nutrient availability: {crop_pref['min']}–{crop_pref['max']}, distinct from pathogen thresholds)"
+                if crop_pref
+                else ""
+            )
+            msg = (
+                f"[UNSUPPORTED - Soil pH {ph:.1f}, source: {src_label}] No established direct soil-pH "
+                f"disease-risk relationship exists for {result.crop_name} {result.disease_name}{pref_note}. "
+                "No risk adjustment was made."
+            )
+            notes_added.append(msg)
+
+    if has_ferts:
+        fert_rule = (sf_rules.get("fertilizer_rules") or {}).get(key)
+        n_keywords = [kw.lower() for kw in sf_rules.get("nitrogen_fertilizer_keywords", [])]
+        n_ferts = [
+            f for f in soil.fertilizers
+            if (f.nutrient_n_pct is not None and f.nutrient_n_pct > 0)
+            or any(kw in f.fertilizer_name.lower() for kw in n_keywords)
+        ]
+
+        if fert_rule:
+            tier = fert_rule.get("evidence_tier", "UNSUPPORTED").upper()
+            focus = fert_rule.get("nutrient_focus")
+            if focus == "N" and n_ferts:
+                names = ", ".join(f.fertilizer_name for f in n_ferts)
+                any_qty = any(f.quantity is not None for f in n_ferts)
+                qty_note = (
+                    "Quantity was reported, but field area and soil-test nitrogen baseline are unavailable, so the system cannot determine whether nitrogen was applied in excess."
+                    if any_qty
+                    else "Quantity was not provided, so the system cannot determine whether nitrogen was applied in excess."
+                )
+                msg = (
+                    f"[{tier} - Pre-sowing nitrogen context] Nitrogen-containing fertilizer ({names}) was reported. "
+                    f"{qty_note} No nitrogen-excess risk adjustment was made. "
+                    f"(Scientific note: {fert_rule.get('relationship', '')})"
+                )
+                if tier == "ESTABLISHED":
+                    result.established_factors.append(msg)
+                else:
+                    result.provisional_factors.append(msg)
+                result.missing_information.append(
+                    "Soil-test nitrogen baseline, field area, and recommended regional N dose (required to evaluate excess nitrogen)."
+                )
+                notes_added.append(msg)
+            elif focus == "K":
+                msg = (
+                    f"[{tier} - Pre-sowing fertility context] Fertilizer history was provided, but fertilizer records alone "
+                    f"do NOT establish soil potassium deficiency. {fert_rule.get('relationship', '')} "
+                    "No automatic risk adjustment was made."
+                )
+                result.established_factors.append(msg)
+                result.missing_information.append(
+                    "Soil-test potassium (K) level (fertilizer selection alone cannot prove deficiency or sufficiency)."
+                )
+                notes_added.append(msg)
+        else:
+            fert_names = ", ".join(f.fertilizer_name for f in soil.fertilizers)
+            msg = (
+                f"[UNSUPPORTED - Pre-sowing fertilizer context] Farmer reported pre-sowing fertilizer(s): {fert_names}. "
+                f"No established direct fertilizer-to-disease adjustment exists for {result.crop_name} {result.disease_name}; "
+                "no risk adjustment was made (chemical vs. organic type alone is never treated as a universal risk factor)."
+            )
+            notes_added.append(msg)
+
+    if notes_added:
+        result.explanation = result.explanation.rstrip() + " " + " ".join(notes_added)
 
 
 @dataclass
@@ -845,6 +1006,304 @@ def assess_soybean_yellow_mosaic(
     )
 
 
+def _assess_evidence_tiered_foliar(
+    *,
+    crop_name: str,
+    disease_name: str,
+    growth_stage: str | None,
+    weather: WeatherContext,
+    rules: dict[str, Any] | None = None,
+    evidence: dict[str, Any] | None = None,
+    insufficient_evidence_only: bool = False,
+    extra_missing: list[str] | None = None,
+) -> DiseaseRiskResult:
+    """Shared evidence-tiered assessor for newly added crops (Potato, Grape, Maize, Rice).
+
+    Strictly separates ESTABLISHED, PROVISIONAL, and UNSUPPORTED parameters.
+    - Returns INSUFFICIENT_DATA whenever no verified quantitative weather rules exist
+      (e.g., Grape Esca disease complex or Grape Leaf Blight label) or weather is missing.
+    - Never fabricates leaf wetness duration, soil nutrients, or probabilities.
+    - Caps risk at MODERATE unless an ESTABLISHED temperature optimum is met alongside
+      strong provisional moisture proxy evidence.
+    """
+    cfg = rules or load_disease_rules()
+    ev = evidence or load_disease_evidence()
+    d_rule = cfg["supported_crops"][crop_name]["diseases"][disease_name]
+    ev_summary = get_evidence_entries_for_disease(crop_name, disease_name, ev)
+    est = d_rule.get("established_parameters", {})
+    prov = d_rule.get("provisional_parameters", {})
+    unsupported = list(d_rule.get("unsupported_parameters", []))
+    conflicts = list(d_rule.get("conflicting_evidence", []))
+
+    established_notes: list[str] = []
+    provisional_notes: list[str] = []
+    increasing: list[str] = []
+    reducing: list[str] = []
+    missing: list[str] = list(extra_missing or [])
+
+    for p_name, p_cfg in est.items():
+        if isinstance(p_cfg, dict) and p_cfg.get("note"):
+            note_txt = f"[ESTABLISHED] {p_cfg['note']}"
+            established_notes.append(note_txt)
+            if p_cfg.get("measured_by_open_meteo") is False:
+                missing.append(f"{p_name.replace('_', ' ').title()} (not measured by Open-Meteo / weather API)")
+
+    if insufficient_evidence_only:
+        return DiseaseRiskResult(
+            crop_name=crop_name,
+            disease_name=disease_name,
+            pathogen_scientific_name=d_rule["pathogen_scientific_name"],
+            risk_category=RiskCategory.INSUFFICIENT_DATA,
+            factors_increasing_risk=[],
+            factors_reducing_risk=[],
+            missing_information=missing or [
+                "Verified pathogen identification and/or weather-calibrated infection threshold."
+            ],
+            established_factors=established_notes,
+            provisional_factors=[],
+            unsupported_parameters=unsupported,
+            conflicting_evidence_notes=conflicts,
+            evidence_classification_summary=ev_summary,
+            weather_period_assessed=weather.data_period_label,
+            explanation=(
+                f"{INSUFFICIENT_EVIDENCE_MSG} Weather alone cannot reliably assess "
+                f"{d_rule['display_name']}."
+            ),
+            limitations=_build_limitations(cfg.get("disclaimer", ""), d_rule),
+            rules_version=cfg.get("rules_version", "0.2.0-evidence-tiered"),
+        )
+
+    if weather.data_status not in {"OK", "PARTIAL"} or (
+        weather.temperature_c is None and weather.relative_humidity_pct is None
+    ):
+        missing.append(f"Weather observations unavailable (status: {weather.data_status})")
+        return DiseaseRiskResult(
+            crop_name=crop_name,
+            disease_name=disease_name,
+            pathogen_scientific_name=d_rule["pathogen_scientific_name"],
+            risk_category=RiskCategory.INSUFFICIENT_DATA,
+            factors_increasing_risk=[],
+            factors_reducing_risk=[],
+            missing_information=missing,
+            established_factors=established_notes,
+            provisional_factors=[],
+            unsupported_parameters=unsupported,
+            conflicting_evidence_notes=conflicts,
+            evidence_classification_summary=ev_summary,
+            weather_period_assessed=weather.data_period_label,
+            explanation=(
+                f"Insufficient weather observations to evaluate environmental suitability "
+                f"for {d_rule['display_name']}."
+            ),
+            limitations=_build_limitations(cfg.get("disclaimer", ""), d_rule),
+            rules_version=cfg.get("rules_version", "0.2.0-evidence-tiered"),
+        )
+
+    temp_cfg = est.get("temperature_favourable_range") or prov.get("temperature_favourable_range")
+    temp_is_established = "temperature_favourable_range" in est
+    temp_favorable = False
+    temp_unfavorable = False
+
+    if temp_cfg and weather.temperature_c is not None:
+        t_val = weather.temperature_c
+        t_min, t_max = temp_cfg["min_c"], temp_cfg["max_c"]
+        tier = "ESTABLISHED" if temp_is_established else "PROVISIONAL"
+        if t_min <= t_val <= t_max:
+            temp_favorable = True
+            msg = f"[{tier}] Mean temperature ({t_val:.1f} °C) is within favourable range ({t_min:.0f}–{t_max:.0f} °C)."
+            increasing.append(msg)
+            (established_notes if temp_is_established else provisional_notes).append(msg)
+        else:
+            temp_unfavorable = True
+            msg = f"[{tier}] Mean temperature ({t_val:.1f} °C) is outside primary favourable range ({t_min:.0f}–{t_max:.0f} °C)."
+            reducing.append(msg)
+            (established_notes if temp_is_established else provisional_notes).append(msg)
+    elif temp_cfg:
+        missing.append("Mean air temperature")
+
+    rh_cfg = prov.get("relative_humidity_high") or prov.get("relative_humidity_high_duration")
+    rh_favorable = False
+    rh_low = False
+    if rh_cfg:
+        if "min_consecutive_hours" in rh_cfg and weather.max_consecutive_hours_rh_gte_90_pct is not None and rh_cfg.get("rh_threshold_pct", 90) >= 90:
+            hrs = weather.max_consecutive_hours_rh_gte_90_pct
+            req = rh_cfg["min_consecutive_hours"]
+            if hrs >= req:
+                rh_favorable = True
+                msg = f"[PROVISIONAL proxy] Sustained RH ≥ 90% reached {hrs} consecutive hour(s) (≥ {req} h; NOT measured leaf wetness)."
+                increasing.append(msg)
+                provisional_notes.append(msg)
+            else:
+                rh_low = True
+                msg = f"[PROVISIONAL proxy] Max consecutive RH ≥ 90% was {hrs} hour(s) (< {req} h)."
+                reducing.append(msg)
+                provisional_notes.append(msg)
+        elif weather.relative_humidity_pct is not None:
+            rh_val = weather.relative_humidity_pct
+            rh_min = rh_cfg.get("min_pct") or rh_cfg.get("rh_threshold_pct")
+            if rh_min is not None:
+                if rh_val >= rh_min:
+                    rh_favorable = True
+                    msg = f"[PROVISIONAL proxy] Mean relative humidity ({rh_val:.1f}%) ≥ {rh_min:.0f}% (2 m ambient RH ≠ physical leaf wetness)."
+                    increasing.append(msg)
+                    provisional_notes.append(msg)
+                else:
+                    rh_low = True
+                    msg = f"[PROVISIONAL proxy] Mean relative humidity ({rh_val:.1f}%) is below {rh_min:.0f}%."
+                    reducing.append(msg)
+                    provisional_notes.append(msg)
+        else:
+            missing.append("Relative humidity observations")
+
+    stage_cfg = prov.get("crop_growth_stage")
+    if stage_cfg and growth_stage and growth_stage.strip():
+        if _growth_stage_matches(growth_stage, stage_cfg.get("susceptible_keywords", [])):
+            provisional_notes.append(
+                f"[PROVISIONAL - qualitative only] Reported growth stage ('{growth_stage}') is commonly susceptible."
+            )
+
+    if weather.temperature_c is None and weather.relative_humidity_pct is None:
+        category = RiskCategory.INSUFFICIENT_DATA
+    elif temp_favorable and rh_favorable:
+        # Only allow Elevated when the temperature optimum itself is ESTABLISHED
+        category = RiskCategory.ELEVATED if temp_is_established else RiskCategory.MODERATE
+    elif temp_favorable or rh_favorable:
+        category = RiskCategory.MODERATE
+    elif temp_unfavorable or rh_low:
+        category = RiskCategory.LOW
+    else:
+        category = RiskCategory.INSUFFICIENT_DATA
+
+    explanation = (
+        f"Environmental suitability for {d_rule['display_name']} is categorized as '{category.value}' "
+        f"based on available weather data. ESTABLISHED and PROVISIONAL parameters are kept separate; "
+        f"unmeasured field factors (such as leaf wetness, soil nutrients, or inoculum presence) prevent confirming infection."
+    )
+
+    return DiseaseRiskResult(
+        crop_name=crop_name,
+        disease_name=disease_name,
+        pathogen_scientific_name=d_rule["pathogen_scientific_name"],
+        risk_category=category,
+        factors_increasing_risk=increasing,
+        factors_reducing_risk=reducing,
+        missing_information=missing,
+        established_factors=established_notes,
+        provisional_factors=provisional_notes,
+        unsupported_parameters=unsupported,
+        conflicting_evidence_notes=conflicts,
+        evidence_classification_summary=ev_summary,
+        weather_period_assessed=weather.data_period_label,
+        explanation=explanation,
+        limitations=_build_limitations(cfg.get("disclaimer", ""), d_rule),
+        rules_version=cfg.get("rules_version", "0.2.0-evidence-tiered"),
+    )
+
+
+def assess_potato_early_blight(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(crop_name="Potato", disease_name="Early blight", growth_stage=growth_stage, weather=weather, rules=rules, evidence=evidence)
+
+
+def assess_potato_late_blight(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(crop_name="Potato", disease_name="Late blight", growth_stage=growth_stage, weather=weather, rules=rules, evidence=evidence)
+
+
+def assess_grape_black_rot(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(crop_name="Grape", disease_name="Black Rot", growth_stage=growth_stage, weather=weather, rules=rules, evidence=evidence)
+
+
+def assess_grape_esca(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(
+        crop_name="Grape",
+        disease_name="Esca",
+        growth_stage=growth_stage,
+        weather=weather,
+        rules=rules,
+        evidence=evidence,
+        insufficient_evidence_only=True,
+        extra_missing=[
+            "Vineyard pruning-wound and internal trunk-wood inspection history",
+            "Validated weather-only threshold for Esca disease complex (none established)",
+        ],
+    )
+
+
+def assess_grape_leaf_blight(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(
+        crop_name="Grape",
+        disease_name="Leaf Blight",
+        growth_stage=growth_stage,
+        weather=weather,
+        rules=rules,
+        evidence=evidence,
+        insufficient_evidence_only=True,
+        extra_missing=[
+            "Confirmed causal organism for original GVLiD label 'Leaf Blight'",
+            "Pathogen-specific environmental risk thresholds (UNSUPPORTED)",
+        ],
+    )
+
+
+def assess_maize_common_rust(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(crop_name="Maize", disease_name="Common Rust", growth_stage=growth_stage, weather=weather, rules=rules, evidence=evidence)
+
+
+def assess_maize_gray_leaf_spot(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(crop_name="Maize", disease_name="Gray Leaf Spot", growth_stage=growth_stage, weather=weather, rules=rules, evidence=evidence)
+
+
+def assess_maize_northern_leaf_blight(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(crop_name="Maize", disease_name="Northern Leaf Blight", growth_stage=growth_stage, weather=weather, rules=rules, evidence=evidence)
+
+
+def assess_rice_bacterial_leaf_blight(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(
+        crop_name="Rice",
+        disease_name="Bacterial Leaf Blight",
+        growth_stage=growth_stage,
+        weather=weather,
+        rules=rules,
+        evidence=evidence,
+        extra_missing=["Nitrogen fertilization level and paddy water depth (not captured by weather API)"],
+    )
+
+
+def assess_rice_brown_spot(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(
+        crop_name="Rice",
+        disease_name="Brown Spot",
+        growth_stage=growth_stage,
+        weather=weather,
+        rules=rules,
+        evidence=evidence,
+        extra_missing=["Soil fertility / potassium status (cannot be inferred from GPS or weather)"],
+    )
+
+
+def assess_rice_leaf_blast(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(
+        crop_name="Rice",
+        disease_name="Leaf Blast",
+        growth_stage=growth_stage,
+        weather=weather,
+        rules=rules,
+        evidence=evidence,
+        extra_missing=["Nitrogen fertilization regime and cultivar blast resistance status"],
+    )
+
+
+def assess_rice_sheath_blight(*, growth_stage: str | None, weather: WeatherContext, rules=None, evidence=None) -> DiseaseRiskResult:
+    return _assess_evidence_tiered_foliar(
+        crop_name="Rice",
+        disease_name="Sheath Blight",
+        growth_stage=growth_stage,
+        weather=weather,
+        rules=rules,
+        evidence=evidence,
+        extra_missing=["Plant spacing, nitrogen dosage, and waterline canopy humidity (96–100% microclimate)"],
+    )
+
+
 _ASSESSORS = {
     ("Tomato", "Early blight"): lambda **kw: assess_tomato_early_blight(
         growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
@@ -863,6 +1322,42 @@ _ASSESSORS = {
     ("Soybean", "Soybean rust"): lambda **kw: assess_soybean_rust(
         growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
     ),
+    ("Potato", "Early blight"): lambda **kw: assess_potato_early_blight(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Potato", "Late blight"): lambda **kw: assess_potato_late_blight(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Grape", "Black Rot"): lambda **kw: assess_grape_black_rot(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Grape", "Esca"): lambda **kw: assess_grape_esca(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Grape", "Leaf Blight"): lambda **kw: assess_grape_leaf_blight(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Maize", "Common Rust"): lambda **kw: assess_maize_common_rust(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Maize", "Gray Leaf Spot"): lambda **kw: assess_maize_gray_leaf_spot(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Maize", "Northern Leaf Blight"): lambda **kw: assess_maize_northern_leaf_blight(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Rice", "Bacterial Leaf Blight"): lambda **kw: assess_rice_bacterial_leaf_blight(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Rice", "Brown Spot"): lambda **kw: assess_rice_brown_spot(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Rice", "Leaf Blast"): lambda **kw: assess_rice_leaf_blast(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
+    ("Rice", "Sheath Blight"): lambda **kw: assess_rice_sheath_blight(
+        growth_stage=kw["growth_stage"], weather=kw["weather"], rules=kw["rules"], evidence=kw["evidence"]
+    ),
 }
 
 
@@ -873,13 +1368,16 @@ def assess_crop_disease_risks(
     weather: WeatherContext,
     pest_observations: str | None = None,
     whitefly_observed: bool | None = None,
+    soil: SoilContext | None = None,
     disease_name: str | None = None,
     rules: dict[str, Any] | None = None,
     evidence: dict[str, Any] | None = None,
+    soil_fertilizer_rules: dict[str, Any] | None = None,
 ) -> list[DiseaseRiskResult]:
     """Run disease-specific, evidence-tiered environmental risk assessments."""
     cfg = rules or load_disease_rules()
     ev = evidence or load_disease_evidence()
+    sf_rules = soil_fertilizer_rules if soil_fertilizer_rules is not None else load_soil_fertilizer_rules()
     canonical_crop = _normalize_crop_name(crop_name, cfg)
     diseases_cfg = cfg["supported_crops"][canonical_crop]["diseases"]
 
@@ -904,14 +1402,14 @@ def assess_crop_disease_risks(
             raise UnsupportedCropError(
                 f"No assessment function registered for ({canonical_crop}, {target})."
             )
-        results.append(
-            assessor(
-                growth_stage=growth_stage,
-                weather=weather,
-                pest_observations=pest_observations,
-                whitefly_observed=whitefly_observed,
-                rules=cfg,
-                evidence=ev,
-            )
+        res = assessor(
+            growth_stage=growth_stage,
+            weather=weather,
+            pest_observations=pest_observations,
+            whitefly_observed=whitefly_observed,
+            rules=cfg,
+            evidence=ev,
         )
+        _evaluate_soil_and_fertilizer_context(res, soil, sf_rules)
+        results.append(res)
     return results

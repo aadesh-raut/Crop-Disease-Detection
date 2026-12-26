@@ -214,6 +214,105 @@ class CropReportImageRead(BaseModel):
     uploaded_at: datetime
 
 
+ALLOWED_SOIL_PH_SOURCES = {
+    "LABORATORY_TEST",
+    "SOIL_HEALTH_CARD",
+    "FIELD_DEVICE",
+    "FARMER_ESTIMATE",
+    "NOT_SURE",
+}
+ALLOWED_FERTILIZER_CATEGORIES = {
+    "CHEMICAL",
+    "ORGANIC",
+    "BIOFERTILIZER",
+    "SOIL_AMENDMENT",
+    "OTHER",
+    "NOT_SURE",
+}
+ALLOWED_QUANTITY_UNITS = {"kg", "grams", "litres", "other", "not_sure"}
+ALLOWED_APPLICATION_METHODS = {
+    "BROADCASTING",
+    "PLACEMENT_NEAR_SEEDS",
+    "SOIL_INCORPORATION",
+    "OTHER",
+    "NOT_SURE",
+}
+
+
+class CropReportFertilizerCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fertilizer_name: str = Field(..., min_length=1, max_length=150)
+    fertilizer_category: str | None = Field(default=None, max_length=60)
+    nutrient_composition: str | None = Field(default=None, max_length=255)
+    nutrient_n_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    nutrient_p_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    nutrient_k_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    other_nutrients: str | None = Field(default=None, max_length=255)
+    quantity: float | None = Field(default=None, ge=0.0)
+    quantity_unit: str | None = Field(default=None, max_length=40)
+    application_date: date | None = None
+    application_timing: str | None = Field(default=None, max_length=120)
+    application_method: str | None = Field(default=None, max_length=60)
+
+    @field_validator("fertilizer_name")
+    @classmethod
+    def check_name(cls, v: str) -> str:
+        c = v.strip()
+        if not c:
+            raise ValueError("fertilizer_name cannot be blank.")
+        return c
+
+    @field_validator("fertilizer_category")
+    @classmethod
+    def check_category(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        code = v.strip().upper()
+        if code not in ALLOWED_FERTILIZER_CATEGORIES:
+            raise ValueError(f"Invalid fertilizer_category '{v}'.")
+        return code
+
+    @field_validator("quantity_unit")
+    @classmethod
+    def check_unit(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        code = v.strip().lower()
+        if code not in ALLOWED_QUANTITY_UNITS:
+            raise ValueError(f"Invalid quantity_unit '{v}'.")
+        return code
+
+    @field_validator("application_method")
+    @classmethod
+    def check_method(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        code = v.strip().upper()
+        if code not in ALLOWED_APPLICATION_METHODS:
+            raise ValueError(f"Invalid application_method '{v}'.")
+        return code
+
+
+class CropReportFertilizerRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    fertilizer_name: str
+    fertilizer_category: str | None = None
+    nutrient_composition: str | None = None
+    nutrient_n_pct: float | None = None
+    nutrient_p_pct: float | None = None
+    nutrient_k_pct: float | None = None
+    other_nutrients: str | None = None
+    quantity: float | None = None
+    quantity_unit: str | None = None
+    application_date: date | None = None
+    application_timing: str | None = None
+    application_method: str | None = None
+    created_at: datetime
+
+
 class CropReportRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -226,6 +325,10 @@ class CropReportRead(BaseModel):
     crop_age_confirmed: bool
     growth_stage: str
     soil_type: str | None = None
+    soil_ph: float | None = None
+    soil_ph_source: str | None = None
+    soil_test_date: date | None = None
+    pre_sowing_fertilizers: list[CropReportFertilizerRead] = []
     latitude: float | None = None
     longitude: float | None = None
     location_label: str | None = None

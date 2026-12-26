@@ -1,0 +1,285 @@
+{
+  "registry_version": "1.0.0",
+  "note": "Central single source of truth for supported AgriField crops, disease categories, verified scientific names, original dataset labels, and links to risk_engine keys. Tomato and Soybean definitions are preserved exactly as originally implemented.",
+  "crops": {
+    "Tomato": {
+      "display_name": "Tomato",
+      "scientific_name": "Solanum lycopersicum",
+      "supports_whitefly_prompt": false,
+      "dataset_reference": "Existing AgriField Phase 3–6 baseline",
+      "conditions": [
+        {
+          "name": "Healthy",
+          "display_name": "Healthy",
+          "is_healthy": true,
+          "scientific_name": null,
+          "pathogen_type": null,
+          "original_dataset_label": "Healthy",
+          "risk_engine_disease_key": null,
+          "notes": "No visible foliar disease symptoms observed."
+        },
+        {
+          "name": "Early blight",
+          "display_name": "Early Blight",
+          "is_healthy": false,
+          "scientific_name": "Alternaria solani",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Early blight",
+          "risk_engine_disease_key": "Early blight",
+          "notes": "Preserved original Tomato disease category."
+        },
+        {
+          "name": "Late blight",
+          "display_name": "Late Blight",
+          "is_healthy": false,
+          "scientific_name": "Phytophthora infestans",
+          "pathogen_type": "Oomycete",
+          "original_dataset_label": "Late blight",
+          "risk_engine_disease_key": "Late blight",
+          "notes": "Preserved original Tomato disease category."
+        }
+      ],
+      "pest_exclusions": []
+    },
+    "Soybean": {
+      "display_name": "Soybean",
+      "scientific_name": "Glycine max",
+      "supports_whitefly_prompt": true,
+      "dataset_reference": "Existing AgriField Phase 3–6 baseline",
+      "conditions": [
+        {
+          "name": "Healthy",
+          "display_name": "Healthy",
+          "is_healthy": true,
+          "scientific_name": null,
+          "pathogen_type": null,
+          "original_dataset_label": "Healthy",
+          "risk_engine_disease_key": null,
+          "notes": "No visible foliar disease symptoms observed."
+        },
+        {
+          "name": "Yellow mosaic disease",
+          "display_name": "Yellow Mosaic Disease",
+          "is_healthy": false,
+          "scientific_name": "MYMIV (North/Central/East India) / MYMV (South/West India)",
+          "pathogen_type": "Viral (bipartite begomovirus, transmitted by Bemisia tabaci)",
+          "original_dataset_label": "Yellow mosaic virus",
+          "risk_engine_disease_key": "Yellow mosaic virus",
+          "notes": "Weather alone cannot establish viral risk; whitefly vector observation is required."
+        },
+        {
+          "name": "Soybean rust",
+          "display_name": "Soybean Rust",
+          "is_healthy": false,
+          "scientific_name": "Phakopsora pachyrhizi",
+          "pathogen_type": "Fungal (obligate biotroph)",
+          "original_dataset_label": "Soybean rust",
+          "risk_engine_disease_key": "Soybean rust",
+          "notes": "Preserved original Soybean disease category."
+        }
+      ],
+      "pest_exclusions": []
+    },
+    "Potato": {
+      "display_name": "Potato",
+      "scientific_name": "Solanum tuberosum",
+      "supports_whitefly_prompt": false,
+      "dataset_reference": "PlantVillage Potato subset (reference only; not downloaded/trained)",
+      "conditions": [
+        {
+          "name": "Healthy",
+          "display_name": "Healthy",
+          "is_healthy": true,
+          "scientific_name": null,
+          "pathogen_type": null,
+          "original_dataset_label": "Potato___healthy",
+          "risk_engine_disease_key": null,
+          "notes": "No visible foliar disease symptoms observed."
+        },
+        {
+          "name": "Early blight",
+          "display_name": "Early Blight",
+          "is_healthy": false,
+          "scientific_name": "Alternaria solani",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Potato___Early_blight",
+          "risk_engine_disease_key": "Early blight",
+          "notes": "Brown-to-black target-board concentric lesions on older lower leaves."
+        },
+        {
+          "name": "Late blight",
+          "display_name": "Late Blight",
+          "is_healthy": false,
+          "scientific_name": "Phytophthora infestans",
+          "pathogen_type": "Oomycete",
+          "original_dataset_label": "Potato___Late_blight",
+          "risk_engine_disease_key": "Late blight",
+          "notes": "Water-soaked dark lesions expanding rapidly under cool, high-humidity/foggy conditions."
+        }
+      ],
+      "pest_exclusions": []
+    },
+    "Grape": {
+      "display_name": "Grape",
+      "scientific_name": "Vitis vinifera",
+      "supports_whitefly_prompt": false,
+      "dataset_reference": "GVLiD — GrapeVine Leaf Identification of Diseases, Maharashtra (CC BY 4.0; reference only)",
+      "conditions": [
+        {
+          "name": "Healthy",
+          "display_name": "Healthy",
+          "is_healthy": true,
+          "scientific_name": null,
+          "pathogen_type": null,
+          "original_dataset_label": "Healthy",
+          "risk_engine_disease_key": null,
+          "notes": "No visible foliar disease symptoms observed."
+        },
+        {
+          "name": "Black Rot",
+          "display_name": "Black Rot",
+          "is_healthy": false,
+          "scientific_name": "Guignardia bidwellii (syn. Phyllosticta ampelicida)",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Black Rot",
+          "risk_engine_disease_key": "Black Rot",
+          "notes": "Reddish-brown circular foliar lesions with dark margins; moisture-dependent infection."
+        },
+        {
+          "name": "Esca",
+          "display_name": "Esca (Disease Complex)",
+          "is_healthy": false,
+          "scientific_name": null,
+          "pathogen_type": "Fungal disease complex (grapevine trunk disease — not a single pathogen)",
+          "original_dataset_label": "Esca",
+          "risk_engine_disease_key": "Esca",
+          "notes": "Esca is a disease complex involving multiple wood-degrading fungi (e.g., Phaeomoniella chlamydospora, Phaeoacremonium spp.). Weather alone cannot establish infection."
+        },
+        {
+          "name": "Leaf Blight",
+          "display_name": "Leaf Blight",
+          "is_healthy": false,
+          "scientific_name": null,
+          "pathogen_type": "Unspecified (original dataset label preserved)",
+          "original_dataset_label": "Leaf Blight",
+          "risk_engine_disease_key": "Leaf Blight",
+          "notes": "Preserves the exact GVLiD dataset label 'Leaf Blight'. No single causal organism is assigned without verification from the original study."
+        }
+      ],
+      "pest_exclusions": []
+    },
+    "Maize": {
+      "display_name": "Maize",
+      "scientific_name": "Zea mays",
+      "supports_whitefly_prompt": false,
+      "dataset_reference": "PlantVillage Maize subset & ICAR AIKosh Rice/Maize dataset (reference only)",
+      "conditions": [
+        {
+          "name": "Healthy",
+          "display_name": "Healthy",
+          "is_healthy": true,
+          "scientific_name": null,
+          "pathogen_type": null,
+          "original_dataset_label": "Corn_(maize)___healthy",
+          "risk_engine_disease_key": null,
+          "notes": "No visible foliar disease symptoms observed."
+        },
+        {
+          "name": "Common Rust",
+          "display_name": "Common Rust",
+          "is_healthy": false,
+          "scientific_name": "Puccinia sorghi",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Corn_(maize)___Common_rust_",
+          "risk_engine_disease_key": "Common Rust",
+          "notes": "Cinnamon-brown powdery pustules on both leaf surfaces."
+        },
+        {
+          "name": "Gray Leaf Spot",
+          "display_name": "Gray Leaf Spot",
+          "is_healthy": false,
+          "scientific_name": "Cercospora spp. (e.g., Cercospora zeae-maydis)",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
+          "risk_engine_disease_key": "Gray Leaf Spot",
+          "notes": "Rectangular gray-to-tan lesions restricted by leaf veins."
+        },
+        {
+          "name": "Northern Leaf Blight",
+          "display_name": "Northern Leaf Blight (Turcicum Leaf Blight)",
+          "is_healthy": false,
+          "scientific_name": "Exserohilum turcicum (syn. Setosphaeria turcica)",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Corn_(maize)___Northern_Leaf_Blight",
+          "risk_engine_disease_key": "Northern Leaf Blight",
+          "notes": "Long cigar-shaped gray-green to tan lesions parallel to leaf margins."
+        }
+      ],
+      "pest_exclusions": []
+    },
+    "Rice": {
+      "display_name": "Rice",
+      "scientific_name": "Oryza sativa",
+      "supports_whitefly_prompt": false,
+      "dataset_reference": "Rice Leaf Disease Image Dataset (Mendeley fwcj7stb8r/1, CC BY 4.0) & ICAR AIKosh (reference only)",
+      "conditions": [
+        {
+          "name": "Healthy",
+          "display_name": "Healthy",
+          "is_healthy": true,
+          "scientific_name": null,
+          "pathogen_type": null,
+          "original_dataset_label": "Healthy",
+          "risk_engine_disease_key": null,
+          "notes": "No visible foliar disease symptoms observed."
+        },
+        {
+          "name": "Bacterial Leaf Blight",
+          "display_name": "Bacterial Leaf Blight",
+          "is_healthy": false,
+          "scientific_name": "Xanthomonas oryzae pv. oryzae",
+          "pathogen_type": "Bacterial",
+          "original_dataset_label": "Bacterial Leaf Blight",
+          "risk_engine_disease_key": "Bacterial Leaf Blight",
+          "notes": "Water-soaked wavy yellowish-white leaf-margin stripes; high N and flooding aggravate."
+        },
+        {
+          "name": "Brown Spot",
+          "display_name": "Brown Spot",
+          "is_healthy": false,
+          "scientific_name": "Bipolaris oryzae",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Brown Spot",
+          "risk_engine_disease_key": "Brown Spot",
+          "notes": "Round-to-oval sesame-seed-like brown spots; often associated with soil nutrient stress."
+        },
+        {
+          "name": "Leaf Blast",
+          "display_name": "Leaf Blast",
+          "is_healthy": false,
+          "scientific_name": "Magnaporthe oryzae",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Leaf Blast",
+          "risk_engine_disease_key": "Leaf Blast",
+          "notes": "Spindle-shaped lesions with gray/white centers and dark brown borders."
+        },
+        {
+          "name": "Sheath Blight",
+          "display_name": "Sheath Blight",
+          "is_healthy": false,
+          "scientific_name": "Rhizoctonia solani",
+          "pathogen_type": "Fungal",
+          "original_dataset_label": "Sheath Blight",
+          "risk_engine_disease_key": "Sheath Blight",
+          "notes": "Oval greenish-gray lesions near waterline turning gray-white with brown borders."
+        }
+      ],
+      "pest_exclusions": [
+        {
+          "name": "Rice Hispa",
+          "reason": "Insect pest (Dicladispa armigera), NOT a plant disease. Excluded from initial disease classification scope."
+        }
+      ]
+    }
+  }
+}

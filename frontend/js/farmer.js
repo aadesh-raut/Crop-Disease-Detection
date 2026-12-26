@@ -18,6 +18,7 @@ window.FarmerApp = (function () {
     renderWeatherSummary,
     renderAiAnalysisBlock,
     renderAiModeBanner,
+    renderSoilFertilizerSummary,
     showBlobModal,
   } = window.Utils;
 
@@ -166,13 +167,54 @@ window.FarmerApp = (function () {
       window.I18N.applyLang(user.preferred_language || window.I18N.getLang());
     }
 
-    // Highlight whitefly prompt for Soybean (Yellow Mosaic Virus vector)
+    let cropRegistry = [];
+    try {
+      const regResp = await window.API.get("/api/crops", { auth: false, redirectOn401: false });
+      if (regResp && Array.isArray(regResp.crops) && regResp.crops.length) {
+        cropRegistry = regResp.crops;
+        const currentVal = cropSelect.value;
+        cropSelect.innerHTML = cropRegistry
+          .map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.display_name)}</option>`)
+          .join("");
+        if (cropRegistry.some((c) => c.name === currentVal)) {
+          cropSelect.value = currentVal;
+        }
+      }
+    } catch (_e) {
+      // Fallback to static 6-crop HTML options if registry fetch fails
+    }
+
+    // Highlight crop-specific disease categories & Soybean whitefly prompt
     function updateCropHint() {
       const hint = document.getElementById("crop-vector-note");
+      const diseasesHint = document.getElementById("crop-diseases-hint");
+      const entry = cropRegistry.find((c) => c.name === cropSelect.value);
+
+      if (diseasesHint && entry && Array.isArray(entry.conditions)) {
+        const listStr = entry.conditions
+          .map((cond) =>
+            cond.scientific_name
+              ? `${cond.display_name} (${cond.scientific_name})`
+              : cond.display_name
+          )
+          .join(" · ");
+        diseasesHint.textContent = `Supported categories for ${entry.display_name}: ${listStr}`;
+      } else if (diseasesHint) {
+        diseasesHint.textContent = "";
+      }
+
       if (cropSelect.value === "Soybean") {
         whiteflyGroup.style.borderLeft = "3px solid var(--green-700)";
         whiteflyGroup.style.paddingLeft = "0.75rem";
         hint.textContent = "Recommended for Soybean: Yellow Mosaic Disease (MYMIV/MYMV) is transmitted by whiteflies (Bemisia tabaci). Weather alone cannot assess viral risk.";
+      } else if (cropSelect.value === "Grape") {
+        whiteflyGroup.style.borderLeft = "";
+        whiteflyGroup.style.paddingLeft = "";
+        hint.textContent = "Note: For Grape, Esca is a trunk-disease complex and 'Leaf Blight' preserves the GVLiD dataset label.";
+      } else if (cropSelect.value === "Rice") {
+        whiteflyGroup.style.borderLeft = "";
+        whiteflyGroup.style.paddingLeft = "";
+        hint.textContent = "Note: Rice Hispa is an insect pest (not a disease category) — record it here if observed.";
       } else {
         whiteflyGroup.style.borderLeft = "";
         whiteflyGroup.style.paddingLeft = "";
@@ -262,6 +304,89 @@ window.FarmerApp = (function () {
       renderSelectedPreviews();
     });
 
+    // Optional repeatable Pre-Sowing Fertilizer entries
+    const fertListEl = document.getElementById("fertilizers-list");
+    const addFertBtn = document.getElementById("add-fertilizer-btn");
+    function addFertilizerRow() {
+      if (!fertListEl) return;
+      const row = document.createElement("div");
+      row.className = "fert-entry";
+      row.style.cssText =
+        "border:1px solid var(--border);border-radius:var(--radius-sm);padding:0.75rem;margin-bottom:0.6rem;background:#fafcfb;";
+      row.innerHTML = `
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Fertilizer Name / Type</label>
+            <input type="text" class="fert-name" list="fertilizer-presets" maxlength="150" placeholder="e.g., Urea, DAP, FYM, Compost" />
+          </div>
+          <div class="form-group">
+            <label>Category (optional)</label>
+            <select class="fert-category">
+              <option value="">Not sure</option>
+              <option value="CHEMICAL">Chemical / inorganic</option>
+              <option value="ORGANIC">Organic</option>
+              <option value="BIOFERTILIZER">Biofertilizer</option>
+              <option value="SOIL_AMENDMENT">Soil amendment</option>
+              <option value="OTHER">Other</option>
+              <option value="NOT_SURE">I don't know</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Quantity (optional)</label>
+            <input type="number" class="fert-qty" min="0" step="any" placeholder="e.g., 50" />
+          </div>
+          <div class="form-group">
+            <label>Unit (optional)</label>
+            <select class="fert-unit">
+              <option value="">Not sure</option>
+              <option value="kg">kg</option>
+              <option value="grams">grams</option>
+              <option value="litres">litres</option>
+              <option value="other">Other</option>
+              <option value="not_sure">I don't know</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Composition N / P / K % (optional)</label>
+            <div style="display:flex;gap:0.35rem;">
+              <input type="number" class="fert-n" min="0" max="100" step="any" placeholder="N%" />
+              <input type="number" class="fert-p" min="0" max="100" step="any" placeholder="P%" />
+              <input type="number" class="fert-k" min="0" max="100" step="any" placeholder="K%" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Other Nutrients (optional)</label>
+            <input type="text" class="fert-other" maxlength="255" placeholder="e.g., Zinc, Sulphur, or leave blank" />
+          </div>
+          <div class="form-group">
+            <label>Application Date (optional)</label>
+            <input type="date" class="fert-date" />
+          </div>
+          <div class="form-group">
+            <label>Approx. Timing Before Sowing (optional)</label>
+            <input type="text" class="fert-timing" maxlength="120" placeholder="e.g., 7 days before sowing" />
+          </div>
+          <div class="form-group">
+            <label>Application Method (optional)</label>
+            <select class="fert-method">
+              <option value="">Not sure</option>
+              <option value="BROADCASTING">Broadcasting</option>
+              <option value="PLACEMENT_NEAR_SEEDS">Placement near seeds</option>
+              <option value="SOIL_INCORPORATION">Soil incorporation</option>
+              <option value="OTHER">Other</option>
+              <option value="NOT_SURE">I don't know</option>
+            </select>
+          </div>
+          <div class="form-group" style="display:flex;align-items:flex-end;">
+            <button type="button" class="btn btn-secondary btn-sm fert-remove-btn">Remove Entry</button>
+          </div>
+        </div>
+      `;
+      row.querySelector(".fert-remove-btn").addEventListener("click", () => row.remove());
+      fertListEl.appendChild(row);
+    }
+    if (addFertBtn) addFertBtn.addEventListener("click", addFertilizerRow);
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearAlert("report-alert");
@@ -284,6 +409,9 @@ window.FarmerApp = (function () {
         "sowing_date",
         "crop_age_days",
         "soil_type",
+        "soil_ph",
+        "soil_ph_source",
+        "soil_test_date",
         "latitude",
         "longitude",
         "location_label",
@@ -294,10 +422,55 @@ window.FarmerApp = (function () {
         "whitefly_observed",
         "additional_observations",
       ];
+      const phRaw = document.getElementById("soil_ph")?.value.trim() || "";
+      if (phRaw !== "") {
+        const phVal = Number(phRaw);
+        if (Number.isNaN(phVal) || phVal < 0 || phVal > 14) {
+          showAlert("report-alert", "Soil pH must be a number between 0 and 14.");
+          return;
+        }
+      }
       optionalFields.forEach((id) => {
-        const val = document.getElementById(id).value.trim();
+        const el = document.getElementById(id);
+        const val = el ? el.value.trim() : "";
         if (val !== "") fd.append(id, val);
       });
+
+      const fertRows = fertListEl ? Array.from(fertListEl.querySelectorAll(".fert-entry")) : [];
+      const fertilizersPayload = [];
+      for (const row of fertRows) {
+        const name = row.querySelector(".fert-name").value.trim();
+        if (!name) continue;
+        const qtyRaw = row.querySelector(".fert-qty").value.trim();
+        if (qtyRaw !== "" && (Number.isNaN(Number(qtyRaw)) || Number(qtyRaw) < 0)) {
+          showAlert("report-alert", `Invalid negative or non-numeric quantity for fertilizer "${name}".`);
+          return;
+        }
+        const entry = { fertilizer_name: name };
+        const cat = row.querySelector(".fert-category").value;
+        const unit = row.querySelector(".fert-unit").value;
+        const other = row.querySelector(".fert-other").value.trim();
+        const dt = row.querySelector(".fert-date").value;
+        const timing = row.querySelector(".fert-timing").value.trim();
+        const method = row.querySelector(".fert-method").value;
+        const nVal = row.querySelector(".fert-n").value.trim();
+        const pVal = row.querySelector(".fert-p").value.trim();
+        const kVal = row.querySelector(".fert-k").value.trim();
+        if (cat) entry.fertilizer_category = cat;
+        if (qtyRaw !== "") entry.quantity = Number(qtyRaw);
+        if (unit) entry.quantity_unit = unit;
+        if (nVal !== "") entry.nutrient_n_pct = Number(nVal);
+        if (pVal !== "") entry.nutrient_p_pct = Number(pVal);
+        if (kVal !== "") entry.nutrient_k_pct = Number(kVal);
+        if (other) entry.other_nutrients = other;
+        if (dt) entry.application_date = dt;
+        if (timing) entry.application_timing = timing;
+        if (method) entry.application_method = method;
+        fertilizersPayload.push(entry);
+      }
+      if (fertilizersPayload.length) {
+        fd.append("fertilizers_json", JSON.stringify(fertilizersPayload));
+      }
       selectedFiles.forEach((entry) => fd.append("images", entry.file));
 
       submitBtn.disabled = true;
@@ -381,6 +554,7 @@ window.FarmerApp = (function () {
                 ${report.pest_observations ? `<div class="kv-label">Pest Observations</div><p style="font-size:0.9rem;margin:0.2rem 0 0.7rem;">${escapeHtml(report.pest_observations)}</p>` : ""}
                 ${report.additional_observations ? `<div class="kv-label">Additional Observations</div><p style="font-size:0.9rem;margin:0.2rem 0 0;">${escapeHtml(report.additional_observations)}</p>` : ""}
               </div>
+              ${renderSoilFertilizerSummary(report, { isSpecialist: false })}
               <div style="margin-top:1rem;">
                 <div class="kv-label">Submitted Crop Evidence Photograph</div>
                 <div id="evidence-img-slot" style="margin-top:0.4rem;">

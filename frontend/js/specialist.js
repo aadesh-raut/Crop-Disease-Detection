@@ -16,6 +16,7 @@ window.SpecialistApp = (function () {
     renderWeatherSummary,
     renderAiAnalysisBlock,
     renderAiModeBanner,
+    renderSoilFertilizerSummary,
     showBlobModal,
   } = window.Utils;
 
@@ -418,6 +419,7 @@ window.SpecialistApp = (function () {
                 ${r.pest_observations ? `<div class="kv-label">Pest Observations</div><p style="margin:0.2rem 0 0.65rem;">${escapeHtml(r.pest_observations)}</p>` : ""}
                 ${r.additional_observations ? `<div class="kv-label">Additional Observations</div><p style="margin:0.2rem 0 0;">${escapeHtml(r.additional_observations)}</p>` : ""}
               </div>
+              ${renderSoilFertilizerSummary(r, { isSpecialist: true })}
               <div style="margin-top:1rem;">
                 <div class="kv-label">Crop Evidence Photograph</div>
                 <div id="spec-img-slot" style="margin-top:0.4rem;">

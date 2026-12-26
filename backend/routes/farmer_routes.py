@@ -1,16 +1,39 @@
+import json
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.auth import require_farmer
+from backend.crop_registry import (
+    build_public_crop_list,
+    canonicalize_crop_name,
+    get_supported_crop_names,
+)
 from backend.database import get_db
 from backend.file_storage import remove_stored_file, resolve_crop_image_path, save_crop_image
-from backend.models import CropReport, CropReportImage, RiskAssessment, User, WeatherRecord
-from backend.risk_engine import UnsupportedCropError, WeatherContext, assess_crop_disease_risks
+from backend.models import (
+    CropReport,
+    CropReportFertilizer,
+    CropReportImage,
+    RiskAssessment,
+    User,
+    WeatherRecord,
+)
+from backend.risk_engine import (
+    FertilizerEntryContext,
+    SoilContext,
+    UnsupportedCropError,
+    WeatherContext,
+    assess_crop_disease_risks,
+)
 from backend.schemas import (
+    ALLOWED_SOIL_PH_SOURCES,
+    CropReportFertilizerCreate,
+    CropReportFertilizerRead,
     CropReportImageRead,
     CropReportRead,
     FarmerReportedSymptomsRead,
@@ -21,11 +44,20 @@ from backend.schemas import (
 )
 from backend.weather import fetch_and_store_weather
 
+crops_router = APIRouter(prefix="/api", tags=["Crop Registry"])
 router = APIRouter(prefix="/api/farmer", tags=["Farmer Reports & Risk Assessment"])
 
-SUPPORTED_CROPS = {"tomato": "Tomato", "soybean": "Soybean"}
 SUPPORTED_LANGUAGES = {"en", "mr", "hi"}
 MAX_REPORT_IMAGES = 5
+
+
+@crops_router.get("/crops")
+def list_supported_crops() -> dict:
+    """Return the central single-source-of-truth registry of all supported crops and diseases."""
+    return {
+        "total_crops": len(get_supported_crop_names()),
+        "crops": build_public_crop_list(),
+    }
 
 
 def _build_image_evidence(report: CropReport) -> ImageEvidenceRead:
@@ -71,6 +103,13 @@ def _build_report_read(report: CropReport) -> CropReportRead:
         crop_age_confirmed=report.crop_age_confirmed,
         growth_stage=report.growth_stage,
         soil_type=report.soil_type,
+        soil_ph=report.soil_ph,
+        soil_ph_source=report.soil_ph_source,
+        soil_test_date=report.soil_test_date,
+        pre_sowing_fertilizers=[
+            CropReportFertilizerRead.model_validate(f)
+            for f in (report.pre_sowing_fertilizers or [])
+        ],
         latitude=report.latitude,
         longitude=report.longitude,
         location_label=report.location_label,
@@ -226,6 +265,10 @@ async def submit_crop_report(
     crop_age_days: int | None = Form(default=None, ge=0, le=1000),
     crop_age_confirmed: bool = Form(default=False),
     soil_type: str | None = Form(default=None, max_length=100),
+    soil_ph: str | None = Form(default=None),
+    soil_ph_source: str | None = Form(default=None, max_length=60),
+    soil_test_date: str | None = Form(default=None),
+    fertilizers_json: str | None = Form(default=None),
     latitude: float | None = Form(default=None),
     longitude: float | None = Form(default=None),
     location_label: str | None = Form(default=None, max_length=255),
@@ -242,11 +285,12 @@ async def submit_crop_report(
     db: Session = Depends(get_db),
 ) -> CropReportRead:
     """Submit a farmer crop-health report. Uploaded image is stored strictly as evidence."""
-    canonical_crop = SUPPORTED_CROPS.get(crop_name.strip().lower())
+    canonical_crop = canonicalize_crop_name(crop_name)
     if canonical_crop is None:
+        allowed_list = ", ".join(get_supported_crop_names())
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Unsupported crop type. Currently supported crops: Tomato, Soybean.",
+            detail=f"Unsupported crop type. Currently supported crops: {allowed_list}.",
         )
 
     cleaned_stage = growth_stage.strip()
@@ -301,6 +345,79 @@ async def submit_crop_report(
 
     parsed_whitefly = _parse_optional_bool(whitefly_observed, "whitefly_observed")
 
+    # Validate optional Soil pH (never defaulted to 7!)
+    parsed_soil_ph: float | None = None
+    if soil_ph is not None and soil_ph.strip():
+        try:
+            parsed_soil_ph = float(soil_ph.strip())
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="soil_ph must be a valid number between 0 and 14.",
+            ) from exc
+        if not (0.0 <= parsed_soil_ph <= 14.0):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="soil_ph must be between 0 and 14.",
+            )
+
+    parsed_soil_ph_source: str | None = None
+    if soil_ph_source is not None and soil_ph_source.strip():
+        code = soil_ph_source.strip().upper()
+        if code not in ALLOWED_SOIL_PH_SOURCES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Invalid soil_ph_source '{soil_ph_source}'.",
+            )
+        parsed_soil_ph_source = code
+
+    parsed_soil_test_date = _parse_optional_date(soil_test_date, "soil_test_date")
+    if parsed_soil_test_date is not None and parsed_soil_test_date > today:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="soil_test_date cannot be in the future.",
+        )
+
+    # Validate optional pre-sowing fertilizers JSON array
+    parsed_fertilizers: list[CropReportFertilizerCreate] = []
+    if fertilizers_json is not None and fertilizers_json.strip():
+        try:
+            raw_list = json.loads(fertilizers_json)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="fertilizers_json must be valid JSON.",
+            ) from exc
+        if not isinstance(raw_list, list):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="fertilizers_json must be a JSON array of fertilizer entries.",
+            )
+        if len(raw_list) > 25:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A maximum of 25 fertilizer entries can be submitted per report.",
+            )
+        for idx, item in enumerate(raw_list):
+            if not isinstance(item, dict):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"Fertilizer entry #{idx + 1} must be an object.",
+                )
+            try:
+                fert_obj = CropReportFertilizerCreate.model_validate(item)
+            except ValidationError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"Invalid fertilizer entry #{idx + 1}: {exc.errors()[0]['msg']}",
+                ) from exc
+            if fert_obj.application_date is not None and fert_obj.application_date > today:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"Fertilizer entry #{idx + 1} application_date cannot be in the future.",
+                )
+            parsed_fertilizers.append(fert_obj)
+
     raw_lang = preferred_language if preferred_language is not None else current_user.preferred_language
     lang_code = (raw_lang or "en").strip().lower() or "en"
     if lang_code not in SUPPORTED_LANGUAGES:
@@ -350,6 +467,9 @@ async def submit_crop_report(
             crop_age_confirmed=crop_age_confirmed,
             growth_stage=cleaned_stage,
             soil_type=_clean_optional_text(soil_type),
+            soil_ph=parsed_soil_ph,
+            soil_ph_source=parsed_soil_ph_source,
+            soil_test_date=parsed_soil_test_date,
             latitude=latitude,
             longitude=longitude,
             location_label=_clean_optional_text(location_label),
@@ -378,6 +498,24 @@ async def submit_crop_report(
                     file_path=saved.relative_path,
                     content_type=saved.content_type,
                     file_size_bytes=saved.size_bytes,
+                )
+            )
+        for fert in parsed_fertilizers:
+            db.add(
+                CropReportFertilizer(
+                    crop_report_id=report.id,
+                    fertilizer_name=fert.fertilizer_name,
+                    fertilizer_category=fert.fertilizer_category,
+                    nutrient_composition=_clean_optional_text(fert.nutrient_composition),
+                    nutrient_n_pct=fert.nutrient_n_pct,
+                    nutrient_p_pct=fert.nutrient_p_pct,
+                    nutrient_k_pct=fert.nutrient_k_pct,
+                    other_nutrients=_clean_optional_text(fert.other_nutrients),
+                    quantity=fert.quantity,
+                    quantity_unit=fert.quantity_unit,
+                    application_date=fert.application_date,
+                    application_timing=_clean_optional_text(fert.application_timing),
+                    application_method=fert.application_method,
                 )
             )
         db.commit()
@@ -491,6 +629,29 @@ def run_environmental_risk_assessment(
     )
     weather_ctx = _weather_record_to_context(weather_record)
 
+    soil_ctx = SoilContext(
+        soil_ph=report.soil_ph,
+        soil_ph_source=report.soil_ph_source,
+        soil_test_date=report.soil_test_date.isoformat() if report.soil_test_date else None,
+        fertilizers=[
+            FertilizerEntryContext(
+                fertilizer_name=f.fertilizer_name,
+                fertilizer_category=f.fertilizer_category,
+                nutrient_composition=f.nutrient_composition,
+                nutrient_n_pct=f.nutrient_n_pct,
+                nutrient_p_pct=f.nutrient_p_pct,
+                nutrient_k_pct=f.nutrient_k_pct,
+                other_nutrients=f.other_nutrients,
+                quantity=f.quantity,
+                quantity_unit=f.quantity_unit,
+                application_date=f.application_date.isoformat() if f.application_date else None,
+                application_timing=f.application_timing,
+                application_method=f.application_method,
+            )
+            for f in (report.pre_sowing_fertilizers or [])
+        ],
+    )
+
     try:
         results = assess_crop_disease_risks(
             crop_name=report.crop_name,
@@ -498,6 +659,7 @@ def run_environmental_risk_assessment(
             weather=weather_ctx,
             pest_observations=report.pest_observations,
             whitefly_observed=report.whitefly_observed,
+            soil=soil_ctx,
         )
     except UnsupportedCropError as exc:
         raise HTTPException(

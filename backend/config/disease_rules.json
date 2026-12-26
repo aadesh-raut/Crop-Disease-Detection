@@ -39,7 +39,14 @@
               "note": "Qualitative splash/moisture context only; no validated cumulative 14-day mm threshold."
             },
             "crop_growth_stage": {
-              "susceptible_keywords": ["flowering", "fruiting", "fruit", "mature", "reproductive", "senesc"],
+              "susceptible_keywords": [
+                "flowering",
+                "fruiting",
+                "fruit",
+                "mature",
+                "reproductive",
+                "senesc"
+              ],
               "note": "Qualitative context: older lower foliage commonly affected first."
             }
           },
@@ -85,7 +92,14 @@
               "note": "Qualitative moisture/dispersal context only; no validated 14-day cumulative mm threshold verified for Indian tomato."
             },
             "crop_growth_stage": {
-              "susceptible_keywords": ["seedling", "vegetative", "flowering", "fruiting", "fruit", "canopy"],
+              "susceptible_keywords": [
+                "seedling",
+                "vegetative",
+                "flowering",
+                "fruiting",
+                "fruit",
+                "canopy"
+              ],
               "note": "Qualitative context: canopy density alters microclimate, though all foliar stages can be infected."
             }
           },
@@ -129,7 +143,18 @@
               "note": "80–90%+ RH slows dew evaporation and favours sporulation; 2 m ambient RH ≠ lower-canopy dew retention."
             },
             "crop_growth_stage": {
-              "susceptible_keywords": ["flowering", "pod", "reproductive", "r1", "r2", "r3", "r4", "r5", "seed fill", "mature"],
+              "susceptible_keywords": [
+                "flowering",
+                "pod",
+                "reproductive",
+                "r1",
+                "r2",
+                "r3",
+                "r4",
+                "r5",
+                "seed fill",
+                "mature"
+              ],
               "note": "Qualitative context: denser reproductive canopies retain dew longer."
             }
           },
@@ -151,7 +176,12 @@
             },
             "whitefly_vector_presence": {
               "vector_species": "Bemisia tabaci",
-              "vector_keywords": ["whitefly", "white fly", "whiteflies", "bemisia"],
+              "vector_keywords": [
+                "whitefly",
+                "white fly",
+                "whiteflies",
+                "bemisia"
+              ],
               "note": "Persistent, circulative transmission by Bemisia tabaci. Weather alone can NEVER establish viral infection."
             }
           },
@@ -173,7 +203,16 @@
               "note": "Srivastava et al. (2021): passive monsoon / dry spell ≥5–7 days supports vector buildup. Secondary context ONLY."
             },
             "crop_growth_stage": {
-              "susceptible_keywords": ["emergence", "seedling", "vegetative", "early", "v1", "v2", "v3", "flowering"],
+              "susceptible_keywords": [
+                "emergence",
+                "seedling",
+                "vegetative",
+                "early",
+                "v1",
+                "v2",
+                "v3",
+                "flowering"
+              ],
               "note": "Qualitative context: early vegetative infections generally cause higher yield loss."
             }
           },
@@ -183,6 +222,501 @@
           ],
           "conflicting_evidence": [
             "Geographic pathogen split in India: MYMIV-based forecasting rules from Madhya Pradesh (Srivastava et al., 2021) cannot be assumed identically calibrated for MYMV-dominant southern and western Indian states (e.g., Maharashtra, Karnataka, Tamil Nadu)."
+          ]
+        }
+      }
+    },
+    "Potato": {
+      "diseases": {
+        "Early blight": {
+          "display_name": "Potato Early Blight",
+          "pathogen_scientific_name": "Alternaria solani",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "inoculum_survival": {
+              "measured_by_open_meteo": false,
+              "note": "Survives in infected crop debris and seed tubers; unmeasured by weather API."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 25.0,
+              "max_c": 30.0,
+              "cool_limit_c": 15.0,
+              "hot_limit_c": 35.0,
+              "note": "TNAU Agritech Portal cites warm 25–30 °C conditions favouring potato early blight."
+            },
+            "relative_humidity_high": {
+              "min_pct": 85.0,
+              "note": "Alternating warm dry days and humid/dewy nights favour disease; 2 m RH ≠ physical leaf wetness."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "tuber",
+                "bulking",
+                "flowering",
+                "mature",
+                "senesc"
+              ],
+              "note": "Older lower foliage typically develops target-board spots first."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Exact regional Indian field calibration for Kufri potato hybrids across hills vs. plains is not verified here."
+          ]
+        },
+        "Late blight": {
+          "display_name": "Potato Late Blight",
+          "pathogen_scientific_name": "Phytophthora infestans",
+          "pathogen_type": "Oomycete",
+          "established_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 10.0,
+              "max_c": 20.0,
+              "inhibitory_high_c": 30.0,
+              "note": "ICAR-CPRI Shimla identifies cool 10–20 °C conditions as conducive for potato late blight."
+            },
+            "leaf_wetness_duration": {
+              "min_hours": 18.0,
+              "max_hours": 24.0,
+              "measured_by_open_meteo": false,
+              "note": "ICAR-CPRI highlights prolonged leaf wetness/fog (≥18 h); NOT measured by Open-Meteo."
+            },
+            "inoculum_survival": {
+              "measured_by_open_meteo": false,
+              "note": "Requires viable inoculum from infected seed tubers/volunteer plants."
+            }
+          },
+          "provisional_parameters": {
+            "relative_humidity_high_duration": {
+              "rh_threshold_pct": 80.0,
+              "min_consecutive_hours": 10,
+              "note": "ICAR-CPRI notes ≥80–95% RH with fog/clouds; macro-scale 2 m RH is an indirect proxy only."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "vegetative",
+                "canopy",
+                "flowering",
+                "tuber",
+                "bulking"
+              ],
+              "note": "Dense canopies during winter fog (plains) or monsoon (hills) retain moisture longer."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Humidity thresholds vary across advisories (≥80% in some ICAR-CPRI summaries vs. ≥90% in Wallin/BLITECAST potato systems)."
+          ]
+        }
+      }
+    },
+    "Grape": {
+      "diseases": {
+        "Black Rot": {
+          "display_name": "Grape Black Rot",
+          "pathogen_scientific_name": "Guignardia bidwellii",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 20.0,
+              "max_c": 30.0,
+              "broader_min_c": 5.0,
+              "broader_max_c": 35.0,
+              "note": "APS/INRAE summaries identify 20–30 °C optimal reproduction (active range 5–35 °C)."
+            },
+            "leaf_wetness_duration": {
+              "min_hours": 6.0,
+              "max_hours": 24.0,
+              "measured_by_open_meteo": false,
+              "note": "Free leaf wetness required (~6 h at 27 °C, up to 24 h at 10 °C); NOT measured by Open-Meteo."
+            }
+          },
+          "provisional_parameters": {
+            "relative_humidity_high": {
+              "min_pct": 90.0,
+              "note": "High RH (90–100%) favours spore release/infection; 2 m ambient RH ≠ vineyard canopy wetness."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "shoot",
+                "bloom",
+                "flowering",
+                "berry",
+                "fruit",
+                "veraison"
+              ],
+              "note": "Young shoots, leaves, and developing berries are vulnerable during wet spells."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Much of the classic black-rot infection curve was derived in temperate viticulture; Maharashtra semi-arid tropical calibration requires ICAR-NRCG validation."
+          ]
+        },
+        "Esca": {
+          "display_name": "Grape Esca (Disease Complex)",
+          "pathogen_scientific_name": "Disease complex (trunk-disease fungi; not a single pathogen)",
+          "pathogen_type": "Fungal disease complex",
+          "established_parameters": {
+            "disease_complex_nature": {
+              "measured_by_open_meteo": false,
+              "note": "Esca involves multiple wood-degrading fungi (e.g., Phaeomoniella chlamydospora, Phaeoacremonium spp.) colonising xylem over years."
+            }
+          },
+          "provisional_parameters": {
+            "abiotic_stress_context": {
+              "note": "Foliar symptom expression may correlate with sudden heat/water stress transitions, but macro-scale weather alone cannot assess trunk-disease risk reliably."
+            }
+          },
+          "unsupported_parameters": [
+            "temperature_favourable_range",
+            "relative_humidity_high",
+            "rainfall_precipitation",
+            "leaf_wetness_duration",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "No validated weather-only threshold reliably predicts Esca foliar expression; internal wood history and pruning wound records are unavailable."
+          ]
+        },
+        "Leaf Blight": {
+          "display_name": "Grape Leaf Blight (GVLiD label)",
+          "pathogen_scientific_name": "Unspecified (original GVLiD dataset label preserved)",
+          "pathogen_type": "Unspecified",
+          "established_parameters": {},
+          "provisional_parameters": {},
+          "unsupported_parameters": [
+            "temperature_favourable_range",
+            "relative_humidity_high",
+            "rainfall_precipitation",
+            "leaf_wetness_duration",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Original GVLiD label \"Leaf Blight\" is preserved without assigning a causal organism. Specific weather thresholds cannot be asserted without confirmed pathogen identity."
+          ]
+        }
+      }
+    },
+    "Maize": {
+      "diseases": {
+        "Common Rust": {
+          "display_name": "Maize Common Rust",
+          "pathogen_scientific_name": "Puccinia sorghi",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "leaf_wetness_duration": {
+              "min_hours": 6.0,
+              "max_hours": 12.0,
+              "measured_by_open_meteo": false,
+              "note": "Free moisture/dew on leaves required for urediniospore germination; NOT measured by Open-Meteo."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 18.0,
+              "max_c": 27.0,
+              "hot_limit_c": 32.0,
+              "note": "Cool-to-moderate temperatures (18–27 °C) favour pustule development."
+            },
+            "relative_humidity_high": {
+              "min_pct": 70.0,
+              "note": "High RH (>70%) and dew context favour sporulation; 2 m RH ≠ leaf wetness."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "vegetative",
+                "whorl",
+                "tassel",
+                "silk",
+                "flowering",
+                "reproductive"
+              ],
+              "note": "Qualitative foliar susceptibility context."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Exact quantitative humidity threshold varies across extension summaries."
+          ]
+        },
+        "Gray Leaf Spot": {
+          "display_name": "Maize Gray Leaf Spot",
+          "pathogen_scientific_name": "Cercospora spp.",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "inoculum_survival": {
+              "measured_by_open_meteo": false,
+              "note": "Survives in surface maize crop residue; residue/tillage history is unavailable."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 25.0,
+              "max_c": 30.0,
+              "cool_limit_c": 18.0,
+              "hot_limit_c": 35.0,
+              "note": "Warm temperatures (25–30 °C) commonly reported as favourable."
+            },
+            "relative_humidity_high": {
+              "min_pct": 90.0,
+              "note": "Prolonged high RH (>90%) and heavy morning dew favour infection; 2 m RH ≠ canopy wetness."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "tassel",
+                "silk",
+                "reproductive",
+                "grain",
+                "fill",
+                "mature"
+              ],
+              "note": "Qualitative context: lesions often expand noticeably after tasseling/silking."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Exact species mix (C. zeae-maydis vs. related Cercospora spp.) varies by region and is unverified per plot."
+          ]
+        },
+        "Northern Leaf Blight": {
+          "display_name": "Maize Northern Leaf Blight (Turcicum Leaf Blight)",
+          "pathogen_scientific_name": "Exserohilum turcicum",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "leaf_wetness_duration": {
+              "min_hours": 6.0,
+              "max_hours": 18.0,
+              "measured_by_open_meteo": false,
+              "note": "At least ~6 h continuous leaf wetness required for infection; NOT measured by Open-Meteo."
+            },
+            "inoculum_survival": {
+              "measured_by_open_meteo": false,
+              "note": "Survives on infected maize residue; residue management history unavailable."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 17.0,
+              "max_c": 27.0,
+              "hot_limit_c": 32.0,
+              "note": "Moderate 17–27 °C conditions cited by TNAU and extension guides."
+            },
+            "relative_humidity_high": {
+              "min_pct": 85.0,
+              "note": "Wet, humid, cool weather promotes blighting; 2 m RH ≠ physical leaf wetness."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "vegetative",
+                "tassel",
+                "silk",
+                "flowering",
+                "grain"
+              ],
+              "note": "Often noticeable later in season around silking."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days"
+          ],
+          "conflicting_evidence": [
+            "Exact RH cutoff and Indian hybrid calibration are not fully standardized across sources."
+          ]
+        }
+      }
+    },
+    "Rice": {
+      "diseases": {
+        "Bacterial Leaf Blight": {
+          "display_name": "Rice Bacterial Leaf Blight",
+          "pathogen_scientific_name": "Xanthomonas oryzae pv. oryzae",
+          "pathogen_type": "Bacterial",
+          "established_parameters": {
+            "nitrogen_and_water_context": {
+              "measured_by_open_meteo": false,
+              "note": "Excess nitrogen fertilization, deep water/flooding, and seedling clipping strongly aggravate BLB (TNAU)."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 25.0,
+              "max_c": 30.0,
+              "cool_limit_c": 18.0,
+              "hot_limit_c": 36.0,
+              "note": "TNAU Agritech Portal cites 25–30 °C as favourable."
+            },
+            "relative_humidity_high": {
+              "min_pct": 80.0,
+              "note": "High RH, heavy rain, and dew favour bacterial spread; 2 m RH ≠ field water/dew status."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "seedling",
+                "tillering",
+                "booting",
+                "panicle",
+                "heading",
+                "flowering"
+              ],
+              "note": "Seedling wilt (kresek) and foliar blight affect tillering to heading."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days",
+            "leaf_wetness_duration"
+          ],
+          "conflicting_evidence": [
+            "Field-level nitrogen dosage and paddy water depth are unmeasured by weather APIs."
+          ]
+        },
+        "Brown Spot": {
+          "display_name": "Rice Brown Spot",
+          "pathogen_scientific_name": "Bipolaris oryzae",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "soil_nutrient_context": {
+              "measured_by_open_meteo": false,
+              "note": "Associated with nutrient-deficient / potassium-poor soils (TNAU); soil test data unavailable from GPS/weather."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 25.0,
+              "max_c": 30.0,
+              "cool_limit_c": 16.0,
+              "hot_limit_c": 36.0,
+              "note": "TNAU Agritech Portal cites 25–30 °C as favourable."
+            },
+            "relative_humidity_high": {
+              "min_pct": 85.0,
+              "note": "High RH and prolonged leaf wetness favour spot development; 2 m RH ≠ leaf wetness."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "seedling",
+                "tillering",
+                "booting",
+                "grain",
+                "milk",
+                "dough",
+                "mature"
+              ],
+              "note": "Affects leaves, sheaths, and glumes across stages."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days",
+            "leaf_wetness_duration"
+          ],
+          "conflicting_evidence": [
+            "Weather alone cannot capture soil fertility deficiency, which is a key driver of brown spot."
+          ]
+        },
+        "Leaf Blast": {
+          "display_name": "Rice Leaf Blast",
+          "pathogen_scientific_name": "Magnaporthe oryzae",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "nitrogen_context": {
+              "measured_by_open_meteo": false,
+              "note": "ICAR/TNAU note heavy single-dose nitrogen heavily favours blast epidemics."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 20.0,
+              "max_c": 28.0,
+              "cool_limit_c": 15.0,
+              "hot_limit_c": 34.0,
+              "note": "Moderate 20–28 °C conditions favour leaf blast."
+            },
+            "relative_humidity_high": {
+              "min_pct": 90.0,
+              "note": "High RH (>90%) with drizzle/cloudy skies favours infection; 2 m RH ≠ canopy wetness."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "seedling",
+                "nursery",
+                "tillering",
+                "active",
+                "booting",
+                "panicle"
+              ],
+              "note": "Younger active foliage and neck/node stages are sensitive."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days",
+            "leaf_wetness_duration"
+          ],
+          "conflicting_evidence": [
+            "Exact optimum temperature ranges vary slightly across Indian rice regions and cultivar resistance."
+          ]
+        },
+        "Sheath Blight": {
+          "display_name": "Rice Sheath Blight",
+          "pathogen_scientific_name": "Rhizoctonia solani",
+          "pathogen_type": "Fungal",
+          "established_parameters": {
+            "canopy_and_nitrogen_context": {
+              "measured_by_open_meteo": false,
+              "note": "Dense planting, excess nitrogen, and soil-borne sclerotia strongly drive sheath blight (TNAU)."
+            }
+          },
+          "provisional_parameters": {
+            "temperature_favourable_range": {
+              "min_c": 28.0,
+              "max_c": 32.0,
+              "cool_limit_c": 20.0,
+              "hot_limit_c": 38.0,
+              "note": "TNAU Agritech Portal cites warm 28–32 °C conditions."
+            },
+            "relative_humidity_high": {
+              "min_pct": 96.0,
+              "note": "Very high RH (96–100%) favours lesion expansion; 2 m RH ≠ waterline microclimate."
+            },
+            "crop_growth_stage": {
+              "susceptible_keywords": [
+                "tillering",
+                "maximum",
+                "booting",
+                "panicle",
+                "heading",
+                "flowering"
+              ],
+              "note": "Typically intensifies from maximum tillering through booting/heading."
+            }
+          },
+          "unsupported_parameters": [
+            "rainfall_precipitation",
+            "consecutive_wet_days",
+            "leaf_wetness_duration"
+          ],
+          "conflicting_evidence": [
+            "Open-Meteo 2 m air RH rarely captures waterline paddy humidity (96–100%)."
           ]
         }
       }

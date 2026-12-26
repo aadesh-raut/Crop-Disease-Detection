@@ -257,6 +257,9 @@ class CropReport(Base):
     crop_age_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     growth_stage: Mapped[str] = mapped_column(String(100), nullable=False)
     soil_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    soil_ph: Mapped[float | None] = mapped_column(Float, nullable=True)
+    soil_ph_source: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    soil_test_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     location_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -311,6 +314,39 @@ class CropReport(Base):
         cascade="all, delete-orphan",
         order_by="CropReportImage.id",
     )
+    pre_sowing_fertilizers: Mapped[list["CropReportFertilizer"]] = relationship(
+        back_populates="crop_report",
+        cascade="all, delete-orphan",
+        order_by="CropReportFertilizer.id",
+    )
+
+
+class CropReportFertilizer(Base):
+    """Optional farmer-reported pre-sowing fertilizer / amendment entry for a crop report."""
+
+    __tablename__ = "crop_report_fertilizers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    crop_report_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("crop_reports.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    fertilizer_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    fertilizer_category: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    nutrient_composition: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    nutrient_n_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nutrient_p_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nutrient_k_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    other_nutrients: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    quantity: Mapped[float | None] = mapped_column(Float, nullable=True)
+    quantity_unit: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    application_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    application_timing: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    application_method: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+
+    crop_report: Mapped["CropReport"] = relationship(back_populates="pre_sowing_fertilizers")
 
 
 class CropReportImage(Base):

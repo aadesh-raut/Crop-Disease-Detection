@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "note": "Disease-specific soil pH and pre-sowing fertilizer rules kept strictly separate from crop preferred pH ranges. UNSUPPORTED and PROVISIONAL entries never modify numerical disease risk categories. Reporting a fertilizer name (e.g., Urea) without a quantitative rate vs. soil test and recommended dose NEVER proves excess or deficiency.",
+  "crop_preferred_ph_ranges": {
+    "Tomato": { "min": 6.0, "max": 6.8, "note": "Crop preference for nutrient availability only — NOT a direct pathogen infection threshold." },
+    "Soybean": { "min": 6.0, "max": 7.0, "note": "Crop preference for nutrient availability & nodulation — NOT a direct pathogen infection threshold." },
+    "Potato": { "min": 5.5, "max": 6.5, "note": "Crop preference for nutrient availability — NOT a direct foliar blight threshold." },
+    "Grape": { "min": 6.0, "max": 7.0, "note": "General crop preference — NOT a direct black rot/esca/leaf-blight threshold." },
+    "Maize": { "min": 5.8, "max": 7.0, "note": "Crop preference for nutrient availability — NOT a direct foliar blight/rust threshold." },
+    "Rice": { "min": 5.5, "max": 6.5, "note": "Crop preference for nutrient availability (incl. silicon/iron) — NOT a direct pathogen threshold." }
+  },
+  "soil_ph_rules": {
+    "Tomato|Early blight": {
+      "evidence_tier": "PROVISIONAL",
+      "direct_pathogen_ph_threshold": null,
+      "relationship": "Indirect host-vigor effect only: severe acidity (<5.5) or alkalinity (>7.5) can restrict nutrient uptake and hasten senescence of lower leaves targeted by Alternaria solani.",
+      "source": "General solanaceous agronomy & Alternaria host-stress literature (indirect only)",
+      "modifies_risk_category": false
+    },
+    "Tomato|Late blight": {
+      "evidence_tier": "UNSUPPORTED",
+      "direct_pathogen_ph_threshold": null,
+      "relationship": "Phytophthora infestans foliar late blight is an aerial oomycete driven primarily by microclimate; no validated soil pH risk adjustment threshold exists.",
+      "source": "No validated direct soil-pH threshold verified",
+      "modifies_risk_category": false
+    },
+    "Potato|Early blight": {
+      "evidence_tier": "PROVISIONAL",
+      "direct_pathogen_ph_threshold": null,
+      "relationship": "Indirect nutrient-stress context only; Alternaria solani grows across a wide pH range.",
+      "source": "General solanaceous agronomy (indirect only)",
+      "modifies_risk_category": false
+    },
+    "Potato|Late blight": {
+      "evidence_tier": "UNSUPPORTED",
+      "direct_pathogen_ph_threshold": null,
+      "relationship": "Aerial oomycete driven by cool temperature and prolonged moisture/fog; no direct soil-pH threshold verified.",
+      "source": "No validated direct soil-pH threshold verified",
+      "modifies_risk_category": false
+    },
+    "Rice|Leaf Blast": {
+      "evidence_tier": "PROVISIONAL",
+      "direct_pathogen_ph_threshold": null,
+      "relationship": "Indirect host-defense context: extreme pH can affect silicon/iron availability in paddy soils, which supports epidermal resistance. No calibrated numeric risk adjustment exists.",
+      "source": "Rice nutrient-management literature (indirect only)",
+      "modifies_risk_category": false
+    },
+    "Rice|Brown Spot": {
+      "evidence_tier": "PROVISIONAL",
+      "direct_pathogen_ph_threshold": null,
+      "relationship": "Indirect fertility context: poor, strongly acidic or lateritic soils often coincide with nutrient stress linked to Bipolaris oryzae severity.",
+      "source": "TNAU Agritech Portal — Rice Brown Spot (qualitative context)",
+      "modifies_risk_category": false
+    }
+  },
+  "fertilizer_rules": {
+    "Rice|Bacterial Leaf Blight": {
+      "nutrient_focus": "N",
+      "evidence_tier": "ESTABLISHED",
+      "direction": "excess_increases_susceptibility",
+      "relationship": "Excessive nitrogen fertilization (especially heavy/late doses) promotes succulent growth and dense canopies that aggravate Xanthomonas oryzae pv. oryzae. Cannot be inferred from fertilizer name alone without verified dose/area or soil test.",
+      "source": "TNAU Agritech Portal & ICAR Rice Advisories",
+      "modifies_risk_category": false
+    },
+    "Rice|Leaf Blast": {
+      "nutrient_focus": "N",
+      "evidence_tier": "ESTABLISHED",
+      "direction": "excess_increases_susceptibility",
+      "relationship": "Heavy/excessive nitrogen fertilization markedly increases susceptibility to Magnaporthe oryzae. Cannot be inferred from fertilizer name alone without dose/area or soil test.",
+      "source": "ICAR / TNAU Rice Blast Advisories",
+      "modifies_risk_category": false
+    },
+    "Rice|Sheath Blight": {
+      "nutrient_focus": "N",
+      "evidence_tier": "ESTABLISHED",
+      "direction": "excess_increases_susceptibility",
+      "relationship": "Excess nitrogen and dense canopy growth aggravate Rhizoctonia solani sheath blight. Cannot be inferred from fertilizer name alone without dose/area or soil test.",
+      "source": "TNAU Agritech Portal — Rice Sheath Blight",
+      "modifies_risk_category": false
+    },
+    "Rice|Brown Spot": {
+      "nutrient_focus": "K",
+      "evidence_tier": "ESTABLISHED",
+      "direction": "deficiency_increases_susceptibility",
+      "relationship": "Poor soil fertility and potassium deficiency increase vulnerability to Bipolaris oryzae brown spot. Fertilizer records alone do NOT prove soil potassium deficiency without a soil test.",
+      "source": "TNAU Agritech Portal & ICAR Rice Advisories",
+      "modifies_risk_category": false
+    }
+  },
+  "nitrogen_fertilizer_keywords": [
+    "urea",
+    "ammonium",
+    "dap",
+    "can",
+    "calcium ammonium nitrate",
+    "npk",
+    "nitrogen"
+  ]
+}

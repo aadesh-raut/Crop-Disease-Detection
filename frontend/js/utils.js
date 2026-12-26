@@ -419,6 +419,81 @@
     `;
   }
 
+  function renderSoilFertilizerSummary(report, { isSpecialist = false } = {}) {
+    if (!report) return "";
+    const hasPh = report.soil_ph !== null && report.soil_ph !== undefined;
+    const ferts = Array.isArray(report.pre_sowing_fertilizers) ? report.pre_sowing_fertilizers : [];
+    const isLab = report.soil_ph_source === "LABORATORY_TEST" || report.soil_ph_source === "SOIL_HEALTH_CARD";
+    const sourceBadge = hasPh
+      ? report.soil_ph_source
+        ? renderBadge(
+            humanStatus(report.soil_ph_source),
+            isLab ? "badge-green" : "badge-amber"
+          )
+        : renderBadge("Source not specified", "badge-neutral")
+      : "";
+    const originNote = hasPh && isSpecialist
+      ? isLab
+        ? `<div class="form-hint" style="margin-top:0.2rem;">Documented soil-test / Soil Health Card source (verify original sheet if needed).</div>`
+        : `<div class="form-hint" style="margin-top:0.2rem;">Farmer-reported / field estimate — not laboratory-confirmed.</div>`
+      : "";
+
+    const fertHtml = ferts.length
+      ? `<div class="table-wrap" style="margin-top:0.4rem;"><table>
+           <thead><tr><th>Fertilizer</th><th>Category</th><th>Composition</th><th>Quantity</th><th>Timing / Date</th><th>Method</th></tr></thead>
+           <tbody>
+             ${ferts
+               .map((f) => {
+                 const npk = [
+                   f.nutrient_n_pct != null ? `N:${f.nutrient_n_pct}%` : null,
+                   f.nutrient_p_pct != null ? `P:${f.nutrient_p_pct}%` : null,
+                   f.nutrient_k_pct != null ? `K:${f.nutrient_k_pct}%` : null,
+                 ].filter(Boolean).join(" ");
+                 const comp = [npk, f.nutrient_composition, f.other_nutrients].filter(Boolean).join(" · ") || "Not specified";
+                 const qty = f.quantity != null ? `${f.quantity} ${f.quantity_unit || ""}`.trim() : "Not provided";
+                 const when = [f.application_date, f.application_timing].filter(Boolean).join(" / ") || "Not specified";
+                 return `<tr>
+                   <td><strong>${escapeHtml(f.fertilizer_name)}</strong></td>
+                   <td>${escapeHtml(f.fertilizer_category ? humanStatus(f.fertilizer_category) : "Not sure")}</td>
+                   <td>${escapeHtml(comp)}</td>
+                   <td>${escapeHtml(qty)}</td>
+                   <td>${escapeHtml(when)}</td>
+                   <td>${escapeHtml(f.application_method ? humanStatus(f.application_method) : "Not specified")}</td>
+                 </tr>`;
+               })
+               .join("")}
+           </tbody>
+         </table></div>`
+      : `<p class="form-hint" style="margin:0.35rem 0 0;">No pre-sowing fertilizers reported.</p>`;
+
+    return `
+      <div style="margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+          <div class="kv-label" style="margin:0;">Soil pH &amp; Pre-Sowing Fertilizers (Optional)</div>
+          ${sourceBadge}
+        </div>
+        <div class="kv-grid">
+          <div class="kv-item">
+            <div class="kv-label">Soil pH</div>
+            <div class="kv-value">${hasPh ? escapeHtml(report.soil_ph) : "Not provided"}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Soil Test Date</div>
+            <div class="kv-value">${escapeHtml(report.soil_test_date || "Not provided")}</div>
+          </div>
+        </div>
+        ${originNote}
+        <div style="margin-top:0.65rem;">
+          <div class="kv-label">Fertilizers Applied Before Sowing</div>
+          ${fertHtml}
+        </div>
+        <p class="form-hint" style="margin:0.45rem 0 0;">
+          Soil pH and fertilizer entries are optional farmer-submitted records. Missing values are never assumed (pH is never defaulted to 7), and fertilizer names alone never establish nutrient excess or deficiency.
+        </p>
+      </div>
+    `;
+  }
+
   window.Utils = {
     escapeHtml,
     formatDate,
@@ -437,6 +512,7 @@
     renderWeatherSummary,
     renderAiAnalysisBlock,
     renderAiModeBanner,
+    renderSoilFertilizerSummary,
     confirmDialog,
     showBlobModal,
   };

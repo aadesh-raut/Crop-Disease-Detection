@@ -95,6 +95,28 @@ def register_farmer(
     return build_user_read(user)
 
 
+ALLOWED_SPECIALIST_DOC_TYPES = {
+    "DEGREE_CERTIFICATE",
+    "DIPLOMA_CERTIFICATE",
+    "QUALIFICATION_CERTIFICATE",
+    "PROFESSIONAL_REGISTRATION",
+    "OTHER_SUPPORTING",
+}
+
+
+def normalize_specialist_doc_type(value: str | None) -> str:
+    cleaned = (value or "QUALIFICATION_CERTIFICATE").strip().upper()
+    if cleaned not in ALLOWED_SPECIALIST_DOC_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                f"Unsupported document_type '{value}'. Allowed: "
+                + ", ".join(sorted(ALLOWED_SPECIALIST_DOC_TYPES))
+            ),
+        )
+    return cleaned
+
+
 @router.post(
     "/register/specialist",
     response_model=SpecialistApplicationRead,
@@ -111,7 +133,11 @@ async def register_specialist(
     specialisation: str = Form(..., min_length=2, max_length=200),
     years_of_experience: int = Form(..., ge=0, le=80),
     certificate_id: str = Form(..., min_length=2, max_length=120),
+    state: str | None = Form(default=None, max_length=120),
+    district: str | None = Form(default=None, max_length=120),
+    graduation_year: int | None = Form(default=None, ge=1950, le=2035),
     additional_details: str | None = Form(default=None, max_length=2000),
+    document_type: str | None = Form(default="QUALIFICATION_CERTIFICATE", max_length=100),
     document: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> SpecialistApplicationRead:
@@ -160,7 +186,8 @@ async def register_specialist(
             detail="Passwords do not match.",
         )
 
-    # Check duplicate email before saving uploaded file to disk
+    # Check duplicate email and document type before saving uploaded file to disk
+    cleaned_doc_type = normalize_specialist_doc_type(document_type)
     _ensure_email_available(db, normalized_email)
 
     stored = await save_specialist_document(document)
@@ -184,6 +211,9 @@ async def register_specialist(
             specialisation=cleaned_specialisation,
             years_of_experience=years_of_experience,
             certificate_id=cleaned_certificate_id,
+            state=state.strip() if state and state.strip() else None,
+            district=district.strip() if district and district.strip() else None,
+            graduation_year=graduation_year,
             additional_details=additional_details.strip() if additional_details and additional_details.strip() else None,
             verification_status=VerificationStatus.PENDING,
         )
@@ -192,7 +222,7 @@ async def register_specialist(
 
         doc = SpecialistDocument(
             specialist_profile_id=profile.id,
-            document_type="QUALIFICATION_CERTIFICATE",
+            document_type=cleaned_doc_type,
             original_filename=stored.original_filename,
             stored_filename=stored.stored_filename,
             file_path=stored.relative_path,
@@ -211,21 +241,7 @@ async def register_specialist(
 
     return SpecialistApplicationRead(
         user=build_user_read(user),
-        profile=SpecialistProfileRead(
-            id=profile.id,
-            user_id=profile.user_id,
-            qualification=profile.qualification,
-            institution_name=profile.institution_name,
-            specialisation=profile.specialisation,
-            years_of_experience=profile.years_of_experience,
-            certificate_id=profile.certificate_id,
-            additional_details=profile.additional_details,
-            verification_status=profile.verification_status,
-            admin_notes=profile.admin_notes,
-            verified_at=profile.verified_at,
-            created_at=profile.created_at,
-            documents=[SpecialistDocumentRead.model_validate(doc)],
-        ),
+        profile=SpecialistProfileRead.model_validate(profile),
     )
 
 
@@ -267,6 +283,7 @@ _DEMO_ALLOWLIST_EMAILS = (
     "demo.specialist@example.com",
     "demo.specialist2@example.com",
     "demo.specialist3@example.com",
+    "demo.admin@example.com",
 )
 
 
@@ -291,7 +308,6 @@ def list_demo_accounts(db: Session = Depends(get_db)) -> list[UserRead]:
         select(User)
         .where(
             func.lower(User.email).in_(_DEMO_ALLOWLIST_EMAILS),
-            User.role != UserRole.ADMIN,
             User.is_active.is_(True),
         )
         .order_by(User.role.asc(), User.id.asc())
@@ -301,7 +317,7 @@ def list_demo_accounts(db: Session = Depends(get_db)) -> list[UserRead]:
 
 @router.post("/demo-login", response_model=TokenResponse)
 def demo_account_login(payload: dict, db: Session = Depends(get_db)) -> TokenResponse:
-    """One-click login for allowlisted local demo farmer/specialist accounts ONLY."""
+    """One-click login for allowlisted local demo accounts ONLY (when ENABLE_DEMO_LOGIN=true)."""
     _ensure_demo_login_enabled()
     email = str(payload.get("email") or "").strip().lower()
     if email not in _DEMO_ALLOWLIST_EMAILS:
@@ -311,7 +327,7 @@ def demo_account_login(payload: dict, db: Session = Depends(get_db)) -> TokenRes
         )
 
     user = db.scalar(select(User).where(func.lower(User.email) == email))
-    if user is None or not user.is_active or user.role == UserRole.ADMIN:
+    if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Requested demo account is not available.",

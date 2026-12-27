@@ -23,9 +23,23 @@ window.AdminApp = (function () {
     AI_REVIEWED: ["UNDER_REVIEW", "MORE_INFORMATION_REQUIRED", "APPROVED", "REJECTED"],
     MORE_INFORMATION_REQUIRED: ["UNDER_REVIEW", "APPROVED", "REJECTED"],
     UNDER_REVIEW: ["MORE_INFORMATION_REQUIRED", "APPROVED", "REJECTED"],
-    APPROVED: ["UNDER_REVIEW", "MORE_INFORMATION_REQUIRED", "REJECTED"],
+    APPROVED: ["UNDER_REVIEW", "MORE_INFORMATION_REQUIRED", "REJECTED", "SUSPENDED"],
+    SUSPENDED: ["UNDER_REVIEW", "MORE_INFORMATION_REQUIRED", "APPROVED", "REJECTED"],
     REJECTED: ["UNDER_REVIEW"],
   };
+
+  function renderSpecialistSummaryCards(byStatus) {
+    const counts = byStatus || {};
+    const total = Object.values(counts).reduce((a, b) => a + Number(b || 0), 0);
+    return `
+      <div class="stat-card"><div class="stat-label">Total Specialists</div><div class="stat-value">${total}</div><div class="stat-sub">All registered accounts</div></div>
+      <div class="stat-card"><div class="stat-label">Pending Verification</div><div class="stat-value">${counts.PENDING || 0}</div><div class="stat-sub">Awaiting admin review</div></div>
+      <div class="stat-card"><div class="stat-label">Under Review</div><div class="stat-value">${counts.UNDER_REVIEW || 0}</div><div class="stat-sub">More info: ${counts.MORE_INFORMATION_REQUIRED || 0}</div></div>
+      <div class="stat-card"><div class="stat-label">Approved Specialists</div><div class="stat-value">${counts.APPROVED || 0}</div><div class="stat-sub">Authorized for cases</div></div>
+      <div class="stat-card"><div class="stat-label">Rejected Applications</div><div class="stat-value">${counts.REJECTED || 0}</div><div class="stat-sub">Not authorized</div></div>
+      <div class="stat-card"><div class="stat-label">Suspended Specialists</div><div class="stat-value">${counts.SUSPENDED || 0}</div><div class="stat-sub">Access paused</div></div>
+    `;
+  }
 
   const ADMIN_CASE_TRANSITIONS = {
     OPEN: ["CANCELLED", "CLOSED"],
@@ -42,6 +56,7 @@ window.AdminApp = (function () {
     const user = await window.Auth.requireAuth(["ADMIN"]);
     if (!user) return;
 
+    const specStatsEl = document.getElementById("admin-specialist-stats");
     const statsEl = document.getElementById("admin-stats");
     const aiModeEl = document.getElementById("admin-ai-mode-section");
     const breakdownsEl = document.getElementById("admin-breakdowns");
@@ -224,9 +239,13 @@ window.AdminApp = (function () {
         (stats.specialists_by_status.UNDER_REVIEW || 0) +
         (stats.specialists_by_status.MORE_INFORMATION_REQUIRED || 0);
 
+      if (specStatsEl) {
+        specStatsEl.innerHTML = renderSpecialistSummaryCards(stats.specialists_by_status);
+      }
+
       statsEl.innerHTML = `
         <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value">${totalUsers}</div><div class="stat-sub">Farmers: ${stats.users_by_role.FARMER || 0} &middot; Specialists: ${stats.users_by_role.SPECIALIST || 0}</div></div>
-        <div class="stat-card"><div class="stat-label">Pending Specialists</div><div class="stat-value">${pendingSpecs}</div><div class="stat-sub">Approved: ${stats.specialists_by_status.APPROVED || 0}</div></div>
+        <div class="stat-card"><div class="stat-label">Active Queue (Review)</div><div class="stat-value">${pendingSpecs}</div><div class="stat-sub">Approved: ${stats.specialists_by_status.APPROVED || 0}</div></div>
         <div class="stat-card"><div class="stat-label">Crop Reports</div><div class="stat-value">${stats.total_reports}</div><div class="stat-sub">Submitted by farmers</div></div>
         <div class="stat-card"><div class="stat-label">Consultation Cases</div><div class="stat-value">${stats.total_cases}</div><div class="stat-sub">Total messages: ${stats.total_messages}</div></div>
       `;
@@ -270,11 +289,168 @@ window.AdminApp = (function () {
     const user = await window.Auth.requireAuth(["ADMIN"]);
     if (!user) return;
 
+    const summaryEl = document.getElementById("spec-summary-cards");
     const statusFilter = document.getElementById("spec-status-filter");
+    const searchInput = document.getElementById("spec-search");
+    const specFilter = document.getElementById("spec-specialisation-filter");
+    const districtFilter = document.getElementById("spec-district-filter");
+    const applyBtn = document.getElementById("spec-filter-apply");
+    const resetBtn = document.getElementById("spec-filter-reset");
     const listEl = document.getElementById("admin-spec-list");
-    const detailEl = document.getElementById("admin-spec-detail");
 
-    async function loadDetail(profileId) {
+    async function loadSummary() {
+      if (!summaryEl) return;
+      try {
+        const stats = await window.API.get("/api/admin/stats");
+        summaryEl.innerHTML = renderSpecialistSummaryCards(stats.specialists_by_status);
+      } catch (_err) {
+        summaryEl.innerHTML = "";
+      }
+    }
+
+    async function loadList() {
+      setLoadingHtml(listEl, "Loading specialist applications...");
+      clearAlert("admin-spec-alert");
+      try {
+        const params = new URLSearchParams();
+        if (statusFilter && statusFilter.value) params.set("status", statusFilter.value);
+        if (specFilter && specFilter.value.trim()) params.set("specialisation", specFilter.value.trim());
+        if (districtFilter && districtFilter.value.trim()) params.set("district", districtFilter.value.trim());
+        if (searchInput && searchInput.value.trim()) params.set("q", searchInput.value.trim());
+        const qs = params.toString() ? `?${params.toString()}` : "";
+        const apps = await window.API.get(`/api/admin/specialists${qs}`);
+        if (!apps.length) {
+          listEl.innerHTML = `<div class="empty-state">No specialist applications match these filters.</div>`;
+          return;
+        }
+        listEl.innerHTML = `
+          <div class="table-wrap"><table>
+            <thead>
+              <tr>
+                <th>Specialist Name</th>
+                <th>Email</th>
+                <th>Qualification</th>
+                <th>Specialization</th>
+                <th>District</th>
+                <th>Submission Date</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${apps
+                .map(
+                  (a) => `<tr>
+                    <td><strong>${escapeHtml(a.user.full_name)}</strong><div class="form-hint">App #${a.profile.id}</div></td>
+                    <td>${escapeHtml(a.user.email)}</td>
+                    <td>${escapeHtml(a.profile.qualification)}</td>
+                    <td>${escapeHtml(a.profile.specialisation)}</td>
+                    <td>${escapeHtml(a.profile.district || "—")}</td>
+                    <td>${escapeHtml(formatDate(a.profile.created_at))}</td>
+                    <td>${renderBadge(humanStatus(a.profile.verification_status), statusBadgeClass(a.profile.verification_status))}</td>
+                    <td><a class="btn btn-primary btn-sm" href="admin-specialist-detail.html?profileId=${a.profile.id}">View Application</a></td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table></div>
+        `;
+      } catch (err) {
+        showAlert("admin-spec-alert", err.message || "Failed to load specialist applications.");
+        listEl.innerHTML = "";
+      }
+    }
+
+    if (statusFilter) statusFilter.addEventListener("change", loadList);
+    if (applyBtn) applyBtn.addEventListener("click", loadList);
+    [searchInput, specFilter, districtFilter].forEach((el) => {
+      if (el) {
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            loadList();
+          }
+        });
+      }
+    });
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        if (statusFilter) statusFilter.value = "";
+        if (searchInput) searchInput.value = "";
+        if (specFilter) specFilter.value = "";
+        if (districtFilter) districtFilter.value = "";
+        loadList();
+      });
+    }
+
+    await Promise.all([loadSummary(), loadList()]);
+  }
+
+  async function initSpecialistDetail() {
+    const user = await window.Auth.requireAuth(["ADMIN"]);
+    if (!user) return;
+
+    const profileId = Number(window.Utils.getQueryParam("profileId"));
+    const detailEl = document.getElementById("admin-spec-detail");
+    if (!profileId) {
+      detailEl.innerHTML = `<div class="alert alert-error">Missing specialist application ID in URL.</div>`;
+      return;
+    }
+
+    async function submitDecision(newStatus, label) {
+      clearAlert("admin-spec-detail-alert");
+      const reasonEl = document.getElementById("verify-reason");
+      const remarksEl = document.getElementById("verify-remarks");
+      const reason = reasonEl ? reasonEl.value.trim() : "";
+      const remarks = remarksEl ? remarksEl.value.trim() : "";
+
+      const needsReason = ["REJECTED", "MORE_INFORMATION_REQUIRED", "SUSPENDED"].includes(newStatus);
+      if (needsReason && !reason) {
+        showAlert(
+          "admin-spec-detail-alert",
+          `A clear reason is required to perform "${label}".`
+        );
+        if (reasonEl) reasonEl.focus();
+        return;
+      }
+
+      const confirmMsgs = {
+        APPROVED: "Confirm manual verification approval? This specialist will gain access to the specialist dashboard and farmer consultation cases.",
+        REJECTED: "Confirm rejection of this specialist application? They will not be granted specialist dashboard access.",
+        MORE_INFORMATION_REQUIRED: "Request additional information or clearer documents from this specialist? Access remains disabled until approved.",
+        SUSPENDED: "Confirm suspension of this approved specialist? Their access to consultation cases will be revoked immediately.",
+        UNDER_REVIEW: "Mark this specialist application as Under Review?",
+      };
+
+      const ok = await confirmDialog({
+        title: `Confirm: ${label}`,
+        message: confirmMsgs[newStatus] || `Update verification status to ${humanStatus(newStatus)}?`,
+        confirmText: label,
+        cancelText: "Cancel",
+      });
+      if (!ok) return;
+
+      const actionBtns = detailEl.querySelectorAll("[data-verify-action]");
+      actionBtns.forEach((b) => { b.disabled = true; });
+      try {
+        await window.API.patch(`/api/admin/specialists/${profileId}/verification`, {
+          new_status: newStatus,
+          reason: reason || null,
+          remarks: remarks || null,
+        });
+        await loadDetail();
+        showAlert(
+          "admin-spec-detail-alert",
+          `Application status updated to ${humanStatus(newStatus)} and recorded in the audit log.`,
+          "success"
+        );
+      } catch (err) {
+        showAlert("admin-spec-detail-alert", err.message || "Verification update failed.");
+        actionBtns.forEach((b) => { b.disabled = false; });
+      }
+    }
+
+    async function loadDetail() {
       setLoadingHtml(detailEl, `Loading specialist application #${profileId}...`);
       try {
         const data = await window.API.get(`/api/admin/specialists/${profileId}`);
@@ -285,7 +461,7 @@ window.AdminApp = (function () {
         const docsHtml =
           p.documents && p.documents.length
             ? `<div class="table-wrap"><table>
-                <thead><tr><th>Filename</th><th>Type</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
+                <thead><tr><th>Document Name</th><th>Type</th><th>Size</th><th>Uploaded</th><th>Actions</th></tr></thead>
                 <tbody>
                   ${p.documents
                     .map(
@@ -294,7 +470,10 @@ window.AdminApp = (function () {
                         <td>${escapeHtml(humanStatus(d.document_type))}</td>
                         <td>${escapeHtml(formatBytes(d.file_size_bytes))}</td>
                         <td>${escapeHtml(formatDateTime(d.uploaded_at))}</td>
-                        <td><button type="button" class="btn btn-secondary btn-sm" data-admin-doc="${d.id}" data-profile="${p.id}" data-name="${escapeHtml(d.original_filename)}">Inspect Document</button></td>
+                        <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                          <button type="button" class="btn btn-primary btn-sm" data-admin-doc-preview="${d.id}" data-profile="${p.id}" data-name="${escapeHtml(d.original_filename)}">Preview</button>
+                          <button type="button" class="btn btn-secondary btn-sm" data-admin-doc-download="${d.id}" data-profile="${p.id}" data-name="${escapeHtml(d.original_filename)}">Download</button>
+                        </td>
                       </tr>`
                     )
                     .join("")}
@@ -306,8 +485,8 @@ window.AdminApp = (function () {
           data.verification_history && data.verification_history.length
             ? `<ul class="timeline">${data.verification_history
                 .map(
-                  (h) => `<li><strong>${escapeHtml(humanStatus(h.previous_status || "NEW"))} → ${escapeHtml(humanStatus(h.new_status))}</strong>
-                    <div class="form-hint">Admin #${h.admin_id ?? "—"} &middot; ${escapeHtml(formatDateTime(h.decided_at))}</div>
+                  (h) => `<li><strong>${escapeHtml(humanStatus(h.previous_status || "NEW"))} &rarr; ${escapeHtml(humanStatus(h.new_status))}</strong>
+                    <div class="form-hint">${escapeHtml(h.admin_name || `Admin #${h.admin_id ?? "—"}`)} &middot; ${escapeHtml(formatDateTime(h.decided_at))}</div>
                     ${h.reason ? `<div style="font-size:0.86rem;margin-top:0.2rem;"><strong>Reason:</strong> ${escapeHtml(h.reason)}</div>` : ""}
                     ${h.remarks ? `<div style="font-size:0.86rem;margin-top:0.15rem;"><strong>Remarks:</strong> ${escapeHtml(h.remarks)}</div>` : ""}
                   </li>`
@@ -315,57 +494,90 @@ window.AdminApp = (function () {
                 .join("")}</ul>`
             : `<p class="form-hint" style="margin:0;">No verification decisions recorded yet.</p>`;
 
+        const actionDefs = [
+          { status: "UNDER_REVIEW", label: "Mark Under Review", cls: "btn-secondary" },
+          { status: "APPROVED", label: "Approve Specialist", cls: "btn-primary" },
+          { status: "MORE_INFORMATION_REQUIRED", label: "Request More Information", cls: "btn-secondary" },
+          { status: "REJECTED", label: "Reject Application", cls: "btn-danger" },
+          { status: "SUSPENDED", label: "Suspend Specialist", cls: "btn-danger" },
+        ];
+        const availableBtns = actionDefs
+          .filter((a) => allowedNext.includes(a.status))
+          .map(
+            (a) =>
+              `<button type="button" class="btn ${a.cls} btn-sm" data-verify-action="${a.status}" data-verify-label="${escapeHtml(a.label)}">${escapeHtml(a.label)}</button>`
+          )
+          .join("");
+
         detailEl.innerHTML = `
-          <div class="card">
+          <div class="card" style="margin-bottom:1.25rem;">
             <div class="card-header">
               <div>
-                <h2>${escapeHtml(u.full_name)} (Profile #${p.id})</h2>
-                <div class="form-hint">${escapeHtml(u.email)} &middot; ${escapeHtml(u.phone_number || "No phone")}</div>
+                <h2>${escapeHtml(u.full_name)} (Application #${p.id})</h2>
+                <div class="form-hint">${escapeHtml(u.email)} &middot; ${escapeHtml(u.phone_number || "No phone")} &middot; Registered ${escapeHtml(formatDateTime(p.created_at))}</div>
               </div>
               ${renderBadge(humanStatus(p.verification_status), statusBadgeClass(p.verification_status))}
             </div>
             <div class="card-body">
-              <div id="spec-decision-alert"></div>
-              <div class="kv-grid" style="margin-bottom:1rem;">
-                <div class="kv-item"><div class="kv-label">Qualification</div><div class="kv-value">${escapeHtml(p.qualification)}</div></div>
-                <div class="kv-item"><div class="kv-label">Institution</div><div class="kv-value">${escapeHtml(p.institution_name)}</div></div>
-                <div class="kv-item"><div class="kv-label">Specialisation</div><div class="kv-value">${escapeHtml(p.specialisation)}</div></div>
-                <div class="kv-item"><div class="kv-label">Experience</div><div class="kv-value">${p.years_of_experience} year(s)</div></div>
-                <div class="kv-item"><div class="kv-label">Certificate / Reg ID</div><div class="kv-value">${escapeHtml(p.certificate_id)}</div></div>
-                <div class="kv-item"><div class="kv-label">Verified At</div><div class="kv-value">${escapeHtml(formatDateTime(p.verified_at))}</div></div>
+              <div class="two-col-grid" style="margin-bottom:1rem;">
+                <div>
+                  <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">Personal Details</h3>
+                  <div class="kv-grid">
+                    <div class="kv-item"><div class="kv-label">Full Name</div><div class="kv-value">${escapeHtml(u.full_name)}</div></div>
+                    <div class="kv-item"><div class="kv-label">Email</div><div class="kv-value">${escapeHtml(u.email)}</div></div>
+                    <div class="kv-item"><div class="kv-label">Contact Number</div><div class="kv-value">${escapeHtml(u.phone_number || "—")}</div></div>
+                    <div class="kv-item"><div class="kv-label">State / District</div><div class="kv-value">${escapeHtml([p.district, p.state].filter(Boolean).join(", ") || "Not provided")}</div></div>
+                  </div>
+                </div>
+                <div>
+                  <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">Professional Qualifications</h3>
+                  <div class="kv-grid">
+                    <div class="kv-item"><div class="kv-label">Qualification</div><div class="kv-value">${escapeHtml(p.qualification)}</div></div>
+                    <div class="kv-item"><div class="kv-label">Institution / University</div><div class="kv-value">${escapeHtml(p.institution_name)}</div></div>
+                    <div class="kv-item"><div class="kv-label">Specialization</div><div class="kv-value">${escapeHtml(p.specialisation)}</div></div>
+                    <div class="kv-item"><div class="kv-label">Graduation Year</div><div class="kv-value">${escapeHtml(p.graduation_year || "Not provided")}</div></div>
+                    <div class="kv-item"><div class="kv-label">Experience</div><div class="kv-value">${p.years_of_experience} year(s)</div></div>
+                    <div class="kv-item"><div class="kv-label">Certificate / Reg ID</div><div class="kv-value">${escapeHtml(p.certificate_id)}</div></div>
+                  </div>
+                </div>
               </div>
-              ${p.additional_details ? `<div style="margin-bottom:0.85rem;"><div class="kv-label">Additional Details</div><p style="margin:0.2rem 0 0;">${escapeHtml(p.additional_details)}</p></div>` : ""}
-              ${p.admin_notes ? `<div class="alert alert-info" style="font-size:0.86rem;"><strong>Current Admin Notes:</strong> ${escapeHtml(p.admin_notes)}</div>` : ""}
 
-              <h3 style="font-size:0.95rem;margin:1rem 0 0.5rem;">Supporting Documents (Private)</h3>
+              <div class="kv-grid" style="margin-bottom:0.9rem;">
+                <div class="kv-item"><div class="kv-label">Submission Date</div><div class="kv-value">${escapeHtml(formatDateTime(p.created_at))}</div></div>
+                <div class="kv-item"><div class="kv-label">Last Updated / Review</div><div class="kv-value">${escapeHtml(formatDateTime(p.updated_at || p.verified_at))}</div></div>
+                <div class="kv-item"><div class="kv-label">Verified At</div><div class="kv-value">${escapeHtml(formatDateTime(p.verified_at))}</div></div>
+                ${p.suspended_at ? `<div class="kv-item"><div class="kv-label">Suspended At</div><div class="kv-value">${escapeHtml(formatDateTime(p.suspended_at))}</div></div>` : ""}
+              </div>
+
+              ${p.additional_details ? `<div style="margin-bottom:0.85rem;"><div class="kv-label">Relevant Expertise / Additional Details</div><p style="margin:0.2rem 0 0;">${escapeHtml(p.additional_details)}</p></div>` : ""}
+              ${p.suspension_reason ? `<div class="alert alert-error" style="font-size:0.86rem;"><strong>Suspension Reason:</strong> ${escapeHtml(p.suspension_reason)}</div>` : ""}
+              ${p.last_decision_reason && !p.suspension_reason ? `<div class="alert alert-warning" style="font-size:0.86rem;"><strong>Latest Decision Reason:</strong> ${escapeHtml(p.last_decision_reason)}</div>` : ""}
+              ${p.admin_notes ? `<div class="alert alert-info" style="font-size:0.86rem;"><strong>Internal Admin Remarks:</strong> ${escapeHtml(p.admin_notes)}</div>` : ""}
+
+              <h3 style="font-size:0.95rem;margin:1rem 0 0.5rem;">Submitted Qualification Documents (Private)</h3>
+              <p class="form-hint" style="margin:0 0 0.55rem;">Documents are served only via authenticated administrator endpoints and never sent to AI for automatic approval.</p>
               ${docsHtml}
             </div>
           </div>
 
           <div class="two-col-grid">
             <div class="card">
-              <div class="card-header"><h3>Human Administrator Verification Decision</h3></div>
+              <div class="card-header"><h3>Manual Verification Actions</h3></div>
               <div class="card-body">
                 ${
-                  allowedNext.length
-                    ? `<form id="verify-decision-form">
-                         <div class="form-group">
-                           <label for="verify-new-status">Decision / New Status <span class="req">*</span></label>
-                           <select id="verify-new-status" required>
-                             ${allowedNext.map((st) => `<option value="${st}">${escapeHtml(humanStatus(st))}</option>`).join("")}
-                           </select>
-                         </div>
-                         <div class="form-group" id="verify-reason-group">
-                           <label for="verify-reason">Reason <span id="reason-req-mark" class="req hidden">*</span></label>
-                           <textarea id="verify-reason" maxlength="2000" placeholder="Mandatory for REJECTED or MORE_INFORMATION_REQUIRED."></textarea>
-                         </div>
-                         <div class="form-group">
-                           <label for="verify-remarks">Internal Remarks (optional)</label>
-                           <textarea id="verify-remarks" maxlength="2000" placeholder="Verification notes against university/registry records..."></textarea>
-                         </div>
-                         <button type="submit" class="btn btn-primary btn-sm" id="verify-submit-btn">Record Decision</button>
-                       </form>`
-                    : `<p class="form-hint" style="margin:0;">No further status transitions allowed.</p>`
+                  availableBtns
+                    ? `
+                        <div class="form-group">
+                          <label for="verify-reason">Reason (required for Reject, Request More Info, or Suspend)</label>
+                          <textarea id="verify-reason" maxlength="2000" placeholder="Explain clearly what is missing, invalid, or why access is being suspended..."></textarea>
+                        </div>
+                        <div class="form-group">
+                          <label for="verify-remarks">Internal Admin Remarks (optional)</label>
+                          <textarea id="verify-remarks" maxlength="2000" placeholder="Internal verification notes against institutional records..."></textarea>
+                        </div>
+                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">${availableBtns}</div>
+                      `
+                    : `<p class="form-hint" style="margin:0;">No further status transitions allowed from ${escapeHtml(humanStatus(p.verification_status))}.</p>`
                 }
               </div>
             </div>
@@ -377,9 +589,9 @@ window.AdminApp = (function () {
           </div>
         `;
 
-        detailEl.querySelectorAll("[data-admin-doc]").forEach((btn) => {
+        detailEl.querySelectorAll("[data-admin-doc-preview]").forEach((btn) => {
           btn.addEventListener("click", async () => {
-            const docId = btn.dataset.adminDoc;
+            const docId = btn.dataset.adminDocPreview;
             const pid = btn.dataset.profile;
             const name = btn.dataset.name;
             btn.disabled = true;
@@ -387,103 +599,47 @@ window.AdminApp = (function () {
               const res = await window.API.getBlob(`/api/admin/specialists/${pid}/documents/${docId}`);
               showBlobModal(`Private Document — ${name}`, res.blobUrl, res.contentType, name);
             } catch (err) {
-              showAlert("spec-decision-alert", err.message || "Failed to load document.");
+              showAlert("admin-spec-detail-alert", err.message || "Failed to load document.");
             } finally {
               btn.disabled = false;
             }
           });
         });
 
-        const form = document.getElementById("verify-decision-form");
-        if (form) {
-          const sel = document.getElementById("verify-new-status");
-          const reqMark = document.getElementById("reason-req-mark");
-          const syncReq = () => {
-            const needsReason = ["REJECTED", "MORE_INFORMATION_REQUIRED"].includes(sel.value);
-            reqMark.classList.toggle("hidden", !needsReason);
-          };
-          sel.addEventListener("change", syncReq);
-          syncReq();
-
-          form.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            clearAlert("spec-decision-alert");
-            const newStatus = sel.value;
-            const reason = document.getElementById("verify-reason").value.trim();
-            const remarks = document.getElementById("verify-remarks").value.trim();
-            if (["REJECTED", "MORE_INFORMATION_REQUIRED"].includes(newStatus) && !reason) {
-              showAlert("spec-decision-alert", "A clear reason is required for REJECTED or MORE INFORMATION REQUIRED.");
-              return;
-            }
-            const btn = document.getElementById("verify-submit-btn");
+        detailEl.querySelectorAll("[data-admin-doc-download]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const docId = btn.dataset.adminDocDownload;
+            const pid = btn.dataset.profile;
+            const name = btn.dataset.name;
             btn.disabled = true;
             try {
-              await window.API.patch(`/api/admin/specialists/${profileId}/verification`, {
-                new_status: newStatus,
-                reason: reason || null,
-                remarks: remarks || null,
-              });
-              await loadList(profileId);
-              showAlert("spec-decision-alert", `Status updated to ${humanStatus(newStatus)} and logged in audit history.`, "success");
+              const res = await window.API.getBlob(`/api/admin/specialists/${pid}/documents/${docId}`);
+              const a = document.createElement("a");
+              a.href = res.blobUrl;
+              a.download = name || "qualification-document";
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(res.blobUrl), 5000);
             } catch (err) {
-              showAlert("spec-decision-alert", err.message || "Verification update failed.");
+              showAlert("admin-spec-detail-alert", err.message || "Failed to download document.");
+            } finally {
               btn.disabled = false;
             }
           });
-        }
+        });
+
+        detailEl.querySelectorAll("[data-verify-action]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            submitDecision(btn.dataset.verifyAction, btn.dataset.verifyLabel || btn.dataset.verifyAction);
+          });
+        });
       } catch (err) {
         detailEl.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message || "Unable to load application details.")}</div>`;
       }
     }
 
-    async function loadList(selectProfileId = null) {
-      setLoadingHtml(listEl, "Loading specialist applications...");
-      try {
-        const st = statusFilter.value;
-        const qs = st ? `?status=${encodeURIComponent(st)}` : "";
-        const apps = await window.API.get(`/api/admin/specialists${qs}`);
-        if (!apps.length) {
-          listEl.innerHTML = `<div class="empty-state">No specialist applications match this filter.</div>`;
-          detailEl.innerHTML = "";
-          return;
-        }
-        listEl.innerHTML = `
-          <div class="table-wrap"><table>
-            <thead><tr><th>Profile</th><th>Applicant</th><th>Qualification</th><th>Institution</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
-            <tbody>
-              ${apps
-                .map(
-                  (a) => `<tr>
-                    <td>#${a.profile.id}</td>
-                    <td><strong>${escapeHtml(a.user.full_name)}</strong><div class="form-hint">${escapeHtml(a.user.email)}</div></td>
-                    <td>${escapeHtml(a.profile.qualification)}</td>
-                    <td>${escapeHtml(a.profile.institution_name)}</td>
-                    <td>${renderBadge(humanStatus(a.profile.verification_status), statusBadgeClass(a.profile.verification_status))}</td>
-                    <td>${escapeHtml(formatDate(a.profile.created_at))}</td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" data-open-profile="${a.profile.id}">Review</button></td>
-                  </tr>`
-                )
-                .join("")}
-            </tbody>
-          </table></div>
-        `;
-        listEl.querySelectorAll("[data-open-profile]").forEach((btn) => {
-          btn.addEventListener("click", () => loadDetail(Number(btn.dataset.openProfile)));
-        });
-
-        const targetId =
-          selectProfileId && apps.some((a) => a.profile.id === selectProfileId)
-            ? selectProfileId
-            : apps[0].profile.id;
-        await loadDetail(targetId);
-      } catch (err) {
-        showAlert("admin-spec-alert", err.message || "Failed to load specialist applications.");
-        listEl.innerHTML = "";
-      }
-    }
-
-    statusFilter.addEventListener("change", () => loadList());
-    await loadList();
+    await loadDetail();
   }
 
   async function initCases() {
@@ -760,5 +916,5 @@ window.AdminApp = (function () {
     await loadList();
   }
 
-  return { initDashboard, initSpecialists, initCases };
+  return { initDashboard, initSpecialists, initSpecialistDetail, initCases };
 })();

@@ -32,6 +32,13 @@ VERIFICATION_TRANSITIONS: dict[VerificationStatus, set[VerificationStatus]] = {
         VerificationStatus.UNDER_REVIEW,
         VerificationStatus.MORE_INFORMATION_REQUIRED,
         VerificationStatus.REJECTED,
+        VerificationStatus.SUSPENDED,
+    },
+    VerificationStatus.SUSPENDED: {
+        VerificationStatus.UNDER_REVIEW,
+        VerificationStatus.MORE_INFORMATION_REQUIRED,
+        VerificationStatus.APPROVED,
+        VerificationStatus.REJECTED,
     },
     VerificationStatus.REJECTED: {
         VerificationStatus.UNDER_REVIEW,
@@ -124,7 +131,11 @@ def validate_verification_transition(
                 f"to '{target.value}'."
             ),
         )
-    if target in {VerificationStatus.REJECTED, VerificationStatus.MORE_INFORMATION_REQUIRED}:
+    if target in {
+        VerificationStatus.REJECTED,
+        VerificationStatus.MORE_INFORMATION_REQUIRED,
+        VerificationStatus.SUSPENDED,
+    }:
         if not reason or not reason.strip():
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

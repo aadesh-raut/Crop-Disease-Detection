@@ -45,7 +45,7 @@ window.SpecialistApp = (function () {
       const alertType =
         data.verification_status === "APPROVED"
           ? "success"
-          : data.verification_status === "REJECTED"
+          : data.verification_status === "REJECTED" || data.verification_status === "SUSPENDED"
           ? "error"
           : "warning";
 
@@ -69,10 +69,42 @@ window.SpecialistApp = (function () {
             </table></div>`
           : `<p class="form-hint" style="margin:0;">No documents on file.</p>`;
 
+      const extraUploadHtml = data.can_upload_documents
+        ? `<div style="margin-top:1rem;padding-top:0.9rem;border-top:1px solid var(--border);">
+             <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">Upload Additional Supporting Document</h3>
+             <p class="form-hint" style="margin:0 0 0.65rem;">Submit clearer scans or additional certificates requested by the administrator. Files are stored privately (PDF, JPG, JPEG, PNG, WEBP; max 5 MB).</p>
+             <form id="spec-extra-doc-form" style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:flex-end;">
+               <div class="form-group" style="margin:0;min-width:190px;">
+                 <label for="extra-doc-type">Document Type</label>
+                 <select id="extra-doc-type">
+                   <option value="QUALIFICATION_CERTIFICATE">Qualification Certificate</option>
+                   <option value="DEGREE_CERTIFICATE">Degree Certificate</option>
+                   <option value="DIPLOMA_CERTIFICATE">Diploma Certificate</option>
+                   <option value="PROFESSIONAL_REGISTRATION">Professional Registration</option>
+                   <option value="OTHER_SUPPORTING" selected>Other Supporting Document</option>
+                 </select>
+               </div>
+               <div class="form-group" style="margin:0;flex:1;min-width:220px;">
+                 <label for="extra-doc-file">File <span class="req">*</span></label>
+                 <input type="file" id="extra-doc-file" required accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" />
+               </div>
+               <button type="submit" class="btn btn-primary btn-sm" id="extra-doc-submit">Upload Document</button>
+             </form>
+           </div>`
+        : "";
+
       container.innerHTML = `
         <div class="alert ${alertType === "success" ? "alert-success" : alertType === "error" ? "alert-error" : "alert-warning"}">
           <strong>Status: ${escapeHtml(humanStatus(data.verification_status))}</strong> — ${escapeHtml(data.note)}
         </div>
+
+        ${
+          data.suspension_reason
+            ? `<div class="alert alert-error"><strong>Suspension Reason:</strong> ${escapeHtml(data.suspension_reason)}${data.suspended_at ? ` <span class="form-hint">(Suspended ${escapeHtml(formatDateTime(data.suspended_at))})</span>` : ""}</div>`
+            : data.decision_reason
+            ? `<div class="alert alert-warning"><strong>Administrator Request / Reason:</strong> ${escapeHtml(data.decision_reason)}</div>`
+            : ""
+        }
 
         ${
           data.dashboard_access_granted
@@ -92,6 +124,8 @@ window.SpecialistApp = (function () {
               <div class="kv-item"><div class="kv-label">Specialisation</div><div class="kv-value">${escapeHtml(p.specialisation)}</div></div>
               <div class="kv-item"><div class="kv-label">Experience</div><div class="kv-value">${p.years_of_experience} year(s)</div></div>
               <div class="kv-item"><div class="kv-label">Certificate / Reg ID</div><div class="kv-value">${escapeHtml(p.certificate_id)}</div></div>
+              <div class="kv-item"><div class="kv-label">State / District</div><div class="kv-value">${escapeHtml([p.district, p.state].filter(Boolean).join(", ") || "Not provided")}</div></div>
+              <div class="kv-item"><div class="kv-label">Graduation Year</div><div class="kv-value">${escapeHtml(p.graduation_year || "Not provided")}</div></div>
               <div class="kv-item"><div class="kv-label">Submitted On</div><div class="kv-value">${escapeHtml(formatDateTime(p.created_at))}</div></div>
             </div>
             ${p.additional_details ? `<div style="margin-top:0.85rem;"><div class="kv-label">Additional Details</div><p style="margin:0.2rem 0 0;">${escapeHtml(p.additional_details)}</p></div>` : ""}
@@ -101,9 +135,43 @@ window.SpecialistApp = (function () {
 
         <div class="card">
           <div class="card-header"><h2>Uploaded Qualification Documents</h2></div>
-          <div class="card-body">${docsHtml}</div>
+          <div class="card-body">${docsHtml}${extraUploadHtml}</div>
         </div>
       `;
+
+      const uploadForm = document.getElementById("spec-extra-doc-form");
+      if (uploadForm) {
+        uploadForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          clearAlert("spec-verify-alert");
+          const fileInput = document.getElementById("extra-doc-file");
+          const file = fileInput.files[0];
+          if (!file) {
+            showAlert("spec-verify-alert", "Please select a document file to upload.");
+            return;
+          }
+          const validationErr = window.Utils.validateUploadFile(file, "document");
+          if (validationErr) {
+            showAlert("spec-verify-alert", validationErr);
+            return;
+          }
+          const fd = new FormData();
+          fd.append("document_type", document.getElementById("extra-doc-type").value);
+          fd.append("document", file);
+          const submitBtn = document.getElementById("extra-doc-submit");
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Uploading...";
+          try {
+            await window.API.upload("/api/specialist/documents", fd);
+            showAlert("spec-verify-alert", "Supporting document uploaded successfully for administrator review.", "success");
+            await initVerification();
+          } catch (err) {
+            showAlert("spec-verify-alert", err.message || "Failed to upload document.");
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Upload Document";
+          }
+        });
+      }
 
       container.querySelectorAll("[data-view-own-doc]").forEach((btn) => {
         btn.addEventListener("click", async () => {

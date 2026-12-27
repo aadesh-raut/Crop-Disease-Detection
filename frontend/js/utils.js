@@ -48,7 +48,7 @@
   function statusBadgeClass(status) {
     const s = String(status || "").toUpperCase();
     if (["APPROVED", "RESOLVED", "OK", "ESTABLISHED", "LOW"].includes(s)) return "badge-green";
-    if (["ELEVATED", "REJECTED", "ERROR", "TIMEOUT", "CANCELLED"].includes(s)) return "badge-red";
+    if (["ELEVATED", "REJECTED", "SUSPENDED", "ERROR", "TIMEOUT", "CANCELLED"].includes(s)) return "badge-red";
     if (
       [
         "PENDING",

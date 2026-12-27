@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,7 +11,11 @@ from backend.auth import (
     require_specialist_account,
 )
 from backend.database import get_db
-from backend.file_storage import resolve_specialist_document_path
+from backend.file_storage import (
+    remove_stored_file,
+    resolve_specialist_document_path,
+    save_specialist_document,
+)
 from backend.models import (
     CropReport,
     SpecialistCase,
@@ -21,10 +25,11 @@ from backend.models import (
     UserRole,
     VerificationStatus,
 )
-from backend.routes.auth_routes import build_user_read
+from backend.routes.auth_routes import build_user_read, normalize_specialist_doc_type
 from backend.schemas import (
     AdminOverviewResponse,
     SpecialistApplicationRead,
+    SpecialistDocumentRead,
     SpecialistProfileRead,
     SpecialistVerificationStatusResponse,
     UserRead,
@@ -56,23 +61,90 @@ def specialist_verification_status(
             detail="Specialist profile not found.",
         )
 
-    approved = profile.verification_status == VerificationStatus.APPROVED
-    note = (
-        "Your account is approved and may access the specialist dashboard."
-        if approved
-        else (
-            "Administrator verification is required before accessing the specialist dashboard. "
-            f"Current status: {profile.verification_status.value}."
-        )
-    )
+    st = profile.verification_status
+    approved = st == VerificationStatus.APPROVED
+    status_notes = {
+        VerificationStatus.APPROVED: "Your account is verified and approved to access the specialist dashboard and farmer consultation cases.",
+        VerificationStatus.PENDING: "Your application has been submitted and is awaiting administrator review.",
+        VerificationStatus.UNDER_REVIEW: "An administrator is currently reviewing your qualification details and supporting documents.",
+        VerificationStatus.AI_REVIEWED: "Your application is awaiting manual administrator verification.",
+        VerificationStatus.MORE_INFORMATION_REQUIRED: "An administrator has requested additional information or clearer supporting documents before approval.",
+        VerificationStatus.REJECTED: "Your specialist application was not approved by an administrator.",
+        VerificationStatus.SUSPENDED: "Your specialist account has been temporarily suspended pending further administrator review. Case-management access is disabled.",
+    }
+    can_upload = st in {
+        VerificationStatus.PENDING,
+        VerificationStatus.UNDER_REVIEW,
+        VerificationStatus.MORE_INFORMATION_REQUIRED,
+    }
     return SpecialistVerificationStatusResponse(
         user_id=current_user.id,
         role=current_user.role,
-        verification_status=profile.verification_status,
+        verification_status=st,
         dashboard_access_granted=approved,
-        note=note,
+        note=status_notes.get(st, f"Current verification status: {st.value}."),
+        decision_reason=profile.last_decision_reason,
+        suspension_reason=profile.suspension_reason,
+        suspended_at=profile.suspended_at,
+        can_upload_documents=can_upload,
         profile=SpecialistProfileRead.model_validate(profile),
     )
+
+
+@specialist_router.post(
+    "/documents",
+    response_model=SpecialistDocumentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_additional_specialist_document(
+    document_type: str = Form(default="OTHER_SUPPORTING", max_length=100),
+    document: UploadFile = File(...),
+    current_user: User = Depends(require_specialist_account),
+    db: Session = Depends(get_db),
+) -> SpecialistDocumentRead:
+    """Allow specialists awaiting review or asked for more info to upload supporting documents."""
+    profile = current_user.specialist_profile
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Specialist profile not found.",
+        )
+
+    allowed_upload_statuses = {
+        VerificationStatus.PENDING,
+        VerificationStatus.UNDER_REVIEW,
+        VerificationStatus.MORE_INFORMATION_REQUIRED,
+    }
+    if profile.verification_status not in allowed_upload_statuses:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Additional qualification documents can only be uploaded when status is "
+                "PENDING, UNDER_REVIEW, or MORE_INFORMATION_REQUIRED."
+            ),
+        )
+
+    cleaned_doc_type = normalize_specialist_doc_type(document_type)
+    stored = await save_specialist_document(document)
+    try:
+        doc = SpecialistDocument(
+            specialist_profile_id=profile.id,
+            document_type=cleaned_doc_type,
+            original_filename=stored.original_filename,
+            stored_filename=stored.stored_filename,
+            file_path=stored.relative_path,
+            content_type=stored.content_type,
+            file_size_bytes=stored.size_bytes,
+        )
+        db.add(doc)
+        db.commit()
+        db.refresh(doc)
+    except Exception:
+        db.rollback()
+        remove_stored_file(stored.absolute_path)
+        raise
+
+    return SpecialistDocumentRead.model_validate(doc)
 
 
 @specialist_router.get("/dashboard")

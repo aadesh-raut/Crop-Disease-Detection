@@ -36,6 +36,7 @@ class VerificationStatus(str, enum.Enum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
     MORE_INFORMATION_REQUIRED = "MORE_INFORMATION_REQUIRED"
+    SUSPENDED = "SUSPENDED"
 
 
 class CaseStatus(str, enum.Enum):
@@ -142,6 +143,9 @@ class SpecialistProfile(Base):
     specialisation: Mapped[str] = mapped_column(String(200), nullable=False)
     years_of_experience: Mapped[int] = mapped_column(Integer, nullable=False)
     certificate_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    state: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    district: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    graduation_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     additional_details: Mapped[str | None] = mapped_column(Text, nullable=True)
     verification_status: Mapped[VerificationStatus] = mapped_column(
         Enum(VerificationStatus, name="verification_status"),
@@ -150,6 +154,9 @@ class SpecialistProfile(Base):
         index=True,
     )
     admin_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_decision_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    suspension_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     verified_by_admin_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

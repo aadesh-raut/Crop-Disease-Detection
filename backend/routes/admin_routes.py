@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from backend.auth import require_admin
@@ -90,16 +90,55 @@ def admin_platform_stats(
     )
 
 
+def _serialize_verification_history(h: SpecialistVerificationHistory) -> VerificationHistoryRead:
+    return VerificationHistoryRead(
+        id=h.id,
+        specialist_profile_id=h.specialist_profile_id,
+        admin_id=h.admin_id,
+        admin_name=h.admin.full_name if h.admin is not None else None,
+        previous_status=h.previous_status,
+        new_status=h.new_status,
+        remarks=h.remarks,
+        reason=h.reason,
+        decided_at=h.decided_at,
+    )
+
+
 @router.get("/specialists", response_model=list[SpecialistApplicationRead])
 def admin_list_all_specialists(
     status_filter: VerificationStatus | None = Query(default=None, alias="status"),
+    specialisation: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    q: str | None = Query(default=None, description="Search by name, email, or application ID"),
     _admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> list[SpecialistApplicationRead]:
-    """List all specialist applications (optionally filtered by verification status)."""
-    stmt = select(SpecialistProfile).order_by(SpecialistProfile.created_at.desc())
+    """List all specialist applications with optional status, specialisation, district, and text search."""
+    stmt = (
+        select(SpecialistProfile)
+        .join(User, SpecialistProfile.user_id == User.id)
+        .order_by(SpecialistProfile.created_at.desc(), SpecialistProfile.id.desc())
+    )
     if status_filter is not None:
         stmt = stmt.where(SpecialistProfile.verification_status == status_filter)
+    if specialisation and specialisation.strip():
+        spec_term = f"%{specialisation.strip().lower()}%"
+        stmt = stmt.where(func.lower(SpecialistProfile.specialisation).like(spec_term))
+    if district and district.strip():
+        dist_term = f"%{district.strip().lower()}%"
+        stmt = stmt.where(func.lower(func.coalesce(SpecialistProfile.district, "")).like(dist_term))
+    if q and q.strip():
+        raw_q = q.strip()
+        like_term = f"%{raw_q.lower()}%"
+        clauses = [
+            func.lower(User.full_name).like(like_term),
+            func.lower(User.email).like(like_term),
+        ]
+        cleaned_id = raw_q.lstrip("#")
+        if cleaned_id.isdigit():
+            clauses.append(SpecialistProfile.id == int(cleaned_id))
+        stmt = stmt.where(or_(*clauses))
+
     profiles = db.scalars(stmt).all()
     return [
         SpecialistApplicationRead(
@@ -133,7 +172,7 @@ def admin_get_specialist_detail(
     return AdminSpecialistDetailRead(
         user=build_user_read(profile.user),
         profile=SpecialistProfileRead.model_validate(profile),
-        verification_history=[VerificationHistoryRead.model_validate(h) for h in history],
+        verification_history=[_serialize_verification_history(h) for h in history],
     )
 
 
@@ -161,17 +200,33 @@ def admin_update_specialist_verification(
 
     previous_status = profile.verification_status
     now = _utc_now()
-    profile.verification_status = payload.new_status
-    if payload.remarks and payload.remarks.strip():
-        profile.admin_notes = payload.remarks.strip()
+    reason_clean = payload.reason.strip() if payload.reason and payload.reason.strip() else None
+    remarks_clean = payload.remarks.strip() if payload.remarks and payload.remarks.strip() else None
 
-    if payload.new_status in {VerificationStatus.APPROVED, VerificationStatus.REJECTED}:
+    profile.verification_status = payload.new_status
+    if remarks_clean:
+        profile.admin_notes = remarks_clean
+
+    if payload.new_status == VerificationStatus.APPROVED:
         profile.verified_by_admin_id = admin_user.id
         profile.verified_at = now
-    elif payload.new_status in {
-        VerificationStatus.UNDER_REVIEW,
-        VerificationStatus.MORE_INFORMATION_REQUIRED,
-    }:
+        profile.suspended_at = None
+        profile.suspension_reason = None
+        profile.last_decision_reason = None
+    elif payload.new_status == VerificationStatus.REJECTED:
+        profile.verified_by_admin_id = admin_user.id
+        profile.verified_at = now
+        profile.last_decision_reason = reason_clean
+    elif payload.new_status == VerificationStatus.SUSPENDED:
+        profile.verified_by_admin_id = admin_user.id
+        profile.suspended_at = now
+        profile.suspension_reason = reason_clean
+        profile.last_decision_reason = reason_clean
+    elif payload.new_status == VerificationStatus.MORE_INFORMATION_REQUIRED:
+        profile.verified_by_admin_id = admin_user.id
+        profile.verified_at = None
+        profile.last_decision_reason = reason_clean
+    elif payload.new_status == VerificationStatus.UNDER_REVIEW:
         profile.verified_by_admin_id = admin_user.id
         profile.verified_at = None
 
@@ -180,8 +235,8 @@ def admin_update_specialist_verification(
         admin_id=admin_user.id,
         previous_status=previous_status,
         new_status=payload.new_status,
-        remarks=payload.remarks.strip() if payload.remarks and payload.remarks.strip() else None,
-        reason=payload.reason.strip() if payload.reason and payload.reason.strip() else None,
+        remarks=remarks_clean,
+        reason=reason_clean,
         decided_at=now,
     )
     db.add(audit)
@@ -214,7 +269,7 @@ def admin_get_verification_history(
             SpecialistVerificationHistory.id.asc(),
         )
     ).all()
-    return [VerificationHistoryRead.model_validate(h) for h in rows]
+    return [_serialize_verification_history(h) for h in rows]
 
 
 @router.get("/cases", response_model=list[CaseSummaryRead])

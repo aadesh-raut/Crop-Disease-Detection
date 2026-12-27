@@ -54,10 +54,13 @@
 
         <div id="admin-spec-alert"></div>
 
+        <div class="stats-grid" id="spec-summary-cards" style="margin-bottom:1.25rem;"></div>
+
         <div class="card">
           <div class="card-header">
-            <h2>Applications</h2>
-            <div class="toolbar">
+            <h2>Specialist Applications</h2>
+            <div class="toolbar" style="flex-wrap:wrap;gap:0.5rem;">
+              <input type="search" id="spec-search" placeholder="Search name, email, or ID..." aria-label="Search specialist applications" style="min-width:210px;" />
               <select id="spec-status-filter" aria-label="Filter specialists by status">
                 <option value="">All Statuses</option>
                 <option value="PENDING">PENDING</option>
@@ -66,13 +69,16 @@
                 <option value="AI_REVIEWED">AI REVIEWED</option>
                 <option value="APPROVED">APPROVED</option>
                 <option value="REJECTED">REJECTED</option>
+                <option value="SUSPENDED">SUSPENDED</option>
               </select>
+              <input type="text" id="spec-specialisation-filter" placeholder="Specialization..." aria-label="Filter by specialization" style="min-width:155px;" />
+              <input type="text" id="spec-district-filter" placeholder="District..." aria-label="Filter by district" style="min-width:135px;" />
+              <button type="button" id="spec-filter-apply" class="btn btn-primary btn-sm">Apply</button>
+              <button type="button" id="spec-filter-reset" class="btn btn-secondary btn-sm">Reset</button>
             </div>
           </div>
           <div class="card-body" id="admin-spec-list"></div>
         </div>
-
-        <div id="admin-spec-detail"></div>
       </main>
     </div>
   </div>

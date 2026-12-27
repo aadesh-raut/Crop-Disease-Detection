@@ -84,9 +84,24 @@
             <input type="number" id="years_of_experience" name="years_of_experience" required min="0" max="80" value="0" />
           </div>
 
-          <div class="form-group form-group-full">
+          <div class="form-group">
             <label for="certificate_id">Certificate / Registration ID <span class="req">*</span></label>
             <input type="text" id="certificate_id" name="certificate_id" required minlength="2" maxlength="120" placeholder="MPKV-2018-042" />
+          </div>
+
+          <div class="form-group">
+            <label for="graduation_year">Graduation Year (optional)</label>
+            <input type="number" id="graduation_year" name="graduation_year" min="1950" max="2035" placeholder="2018" />
+          </div>
+
+          <div class="form-group">
+            <label for="state">State (optional)</label>
+            <input type="text" id="state" name="state" maxlength="120" placeholder="Maharashtra" />
+          </div>
+
+          <div class="form-group">
+            <label for="district">District (optional)</label>
+            <input type="text" id="district" name="district" maxlength="120" placeholder="Pune" />
           </div>
 
           <div class="form-group form-group-full">
@@ -94,7 +109,18 @@
             <textarea id="additional_details" name="additional_details" maxlength="2000" placeholder="Regional extension experience, advisory roles, publications..."></textarea>
           </div>
 
-          <div class="form-group form-group-full">
+          <div class="form-group">
+            <label for="document_type">Document Type</label>
+            <select id="document_type" name="document_type">
+              <option value="QUALIFICATION_CERTIFICATE">Qualification Certificate</option>
+              <option value="DEGREE_CERTIFICATE">Degree Certificate</option>
+              <option value="DIPLOMA_CERTIFICATE">Diploma Certificate</option>
+              <option value="PROFESSIONAL_REGISTRATION">Professional Registration</option>
+              <option value="OTHER_SUPPORTING">Other Supporting Document</option>
+            </select>
+          </div>
+
+          <div class="form-group">
             <label for="document">Supporting Qualification Document <span class="req">*</span></label>
             <input type="file" id="document" name="document" required accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" />
             <div class="form-hint" id="doc-hint">Allowed: PDF, JPG, JPEG, PNG, WEBP. Max size: 5 MB. Stored privately for authorised administrator review only.</div>
@@ -169,6 +195,8 @@
 
         const fd = new FormData(form);
         fd.set("email", document.getElementById("email").value.trim().toLowerCase());
+        const gradYear = document.getElementById("graduation_year").value.trim();
+        if (!gradYear) fd.delete("graduation_year");
 
         btn.disabled = true;
         btn.textContent = "Uploading & submitting...";

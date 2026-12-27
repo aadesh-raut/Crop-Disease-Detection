@@ -117,11 +117,18 @@ class SpecialistProfileRead(BaseModel):
     specialisation: str
     years_of_experience: int
     certificate_id: str
+    state: str | None = None
+    district: str | None = None
+    graduation_year: int | None = None
     additional_details: str | None = None
     verification_status: VerificationStatus
     admin_notes: str | None = None
+    last_decision_reason: str | None = None
+    suspension_reason: str | None = None
+    suspended_at: datetime | None = None
     verified_at: datetime | None = None
     created_at: datetime
+    updated_at: datetime | None = None
     documents: list[SpecialistDocumentRead] = []
 
 
@@ -178,6 +185,10 @@ class SpecialistVerificationStatusResponse(BaseModel):
     verification_status: VerificationStatus
     dashboard_access_granted: bool
     note: str
+    decision_reason: str | None = None
+    suspension_reason: str | None = None
+    suspended_at: datetime | None = None
+    can_upload_documents: bool = False
     profile: SpecialistProfileRead
 
 
@@ -429,6 +440,7 @@ class VerificationHistoryRead(BaseModel):
     id: int
     specialist_profile_id: int
     admin_id: int | None = None
+    admin_name: str | None = None
     previous_status: VerificationStatus | None = None
     new_status: VerificationStatus
     remarks: str | None = None
